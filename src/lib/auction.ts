@@ -1,5 +1,5 @@
 /**
- * Cricscore: INR Price-Band Live Auction Bid Increment Engine
+ * CricScore: INR Price-Band Live Auction Bid Increment Engine
  *
  * Opening Bid (bidCount === 0):
  *   - Locks at player's `base_price` (or `base_price + ₹50,000` if `openingRaise` is enabled).
@@ -43,16 +43,16 @@ export interface PurseValidationResult {
   reason?: string;
 }
 
-export const SLAB_1_CEILING = 1_000_000; // ₹10 lakh
-export const SLAB_2_CEILING = 2_000_000; // ₹20 lakh
-export const SLAB_3_CEILING = 5_000_000; // ₹50 lakh
+export const SLAB_1_CEILING = 1_000_000; // ₹10 Lakh
+export const SLAB_2_CEILING = 2_000_000; // ₹20 Lakh
+export const SLAB_3_CEILING = 5_000_000; // ₹50 Lakh
 
 export const SLAB_1_DEFAULT_STEP: LowBandStep = 50_000;
 export const SLAB_1_ALT_STEP: LowBandStep = 25_000;
-export const SLAB_2_STEP = 100_000; // ₹1 lakh
-export const SLAB_3_STEP = 200_000; // ₹2 lakh
-export const SLAB_4_DEFAULT_STEP: HighBandStep = 250_000; // ₹2.5 lakh
-export const SLAB_4_ALT_STEP: HighBandStep = 500_000; // ₹5 lakh
+export const SLAB_2_STEP = 100_000; // ₹1 Lakh
+export const SLAB_3_STEP = 200_000; // ₹2 Lakh
+export const SLAB_4_DEFAULT_STEP: HighBandStep = 250_000; // ₹2.5 Lakh
+export const SLAB_4_ALT_STEP: HighBandStep = 500_000; // ₹5 Lakh
 export const OPENING_RAISE_STEP = 50_000;
 
 export const DEFAULT_MIN_SQUAD_TARGET = 11;

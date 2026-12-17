@@ -5,7 +5,7 @@ export default defineConfig({
   worker: defineWorker({
     name: process.env.CLOUDFLARE_WORKER_NAME || "cricscore",
     entrypoint: "vinext/server/fetch-handler",
-    compatibilityDate: "2026-12-17",
+    compatibilityDate: "2026-12-18",
     compatibilityFlags: ["nodejs_compat"],
     observability: {
       enabled: true,

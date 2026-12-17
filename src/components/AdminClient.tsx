@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Bell,
   CalendarPlus,
@@ -8,6 +9,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Copy,
+  Database,
   Eye,
   EyeOff,
   ExternalLink,
@@ -128,12 +130,6 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
 
   // WhatsApp Community Alerts State (Manual Queue & One-Click Share)
   const [waEnabled, setWaEnabled] = useState(initialData.whatsappConfig.enabled);
-  const [waCommunityName, setWaCommunityName] = useState(
-    initialData.whatsappConfig.community_name
-  );
-  const [waPublicUrl, setWaPublicUrl] = useState(
-    initialData.whatsappConfig.public_live_url
-  );
   const [waNotifyNext, setWaNotifyNext] = useState(
     initialData.whatsappConfig.notify_next_match
   );
@@ -146,6 +142,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
   const [waIncludeUpNext, setWaIncludeUpNext] = useState(
     initialData.whatsappConfig.include_next_match_after_result
   );
+  const [waBreakNote, setWaBreakNote] = useState("");
   const [waManualMatchId, setWaManualMatchId] = useState(
     initialData.matches[0]?.id || ""
   );
@@ -172,6 +169,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
   const [cUsername, setCUsername] = useState("");
   const [cEmail, setCEmail] = useState("");
   const [cPassword, setCPassword] = useState("");
+  const [cDesignation, setCDesignation] = useState<"REFEREE" | "CONTROLLER">("REFEREE");
 
   // New Match Form
   const [mTitle, setMTitle] = useState("");
@@ -287,8 +285,6 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           enabled: waEnabled,
-          community_name: waCommunityName,
-          public_live_url: waPublicUrl,
           notify_next_match: waNotifyNext,
           notify_toss_result: waNotifyToss,
           notify_match_completed: waNotifyComplete,
@@ -308,11 +304,15 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
 
   async function handleWhatsAppAction(
     payload:
-      | { action: "TEST" }
       | {
           action: "SEND_MATCH_ALERT";
           matchId: string;
           eventType: "NEXT_MATCH" | "TOSS_RESULT" | "MATCH_COMPLETED";
+        }
+      | {
+          action: "SEND_BREAK_ALERT";
+          breakType: "BREAK" | "TEA_BREAK" | "LUNCH_BREAK";
+          resumeNote?: string;
         }
       | { action: "CLEAR_LOGS" },
     successLabel: string
@@ -326,6 +326,9 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
       });
       const out = await res.json();
       if (!res.ok) throw new Error(out.error || "Alert action failed.");
+      if (Array.isArray(out.logs)) {
+        setData((prev) => ({ ...prev, whatsappLogs: out.logs }));
+      }
       notify("ok", successLabel);
       await refreshAdmin();
     } catch (err) {
@@ -421,7 +424,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
           name: tName,
           short_code: tCode,
           logo_url: tLogoUrl,
-          primary_color: "#2563EB",
+          primary_color: "#1D4ED8",
           secondary_color: "#090D16",
           principal_name: tPrincipal,
           principal_email: tPrincipalEmail,
@@ -687,6 +690,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
           username: cUsername,
           email: cEmail,
           password: cPassword,
+          designation: cDesignation,
         }),
       });
       const out = await res.json();
@@ -695,7 +699,10 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
       setCUsername("");
       setCEmail("");
       setCPassword("");
-      notify("ok", `Match Referee '${out.controller.username}' created.`);
+      notify(
+        "ok",
+        `${cDesignation === "REFEREE" ? "Match Referee" : "Match Controller"} '${out.controller.username}' created.`
+      );
       await refreshAdmin();
     } catch (err) {
       notify("err", err instanceof Error ? err.message : "Creation failed.");
@@ -884,23 +891,32 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-[#F97316]/50 bg-[#F97316]/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#F97316]">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-[#EA580C]/50 bg-[#EA580C]/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
                   <ShieldCheck className="h-3.5 w-3.5" />
                   2FA Verified Admin Session
                 </span>
               </div>
-              <h1 className="mt-1.5 text-2xl font-black text-white sm:text-3xl">
+              <h1 className="mt-1.5 text-2xl font-black text-[#0F172A] sm:text-3xl">
                 Admin Command Panel
               </h1>
             </div>
-            <p className="text-xs text-slate-400">
-              {data.teams.length} Teams · {data.players.length} Players · {data.matches.length} Matches
-            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-xs text-[#64748B]">
+                {data.teams.length} Teams · {data.players.length} Players · {data.matches.length} Matches
+              </p>
+              <Link
+                href="/admin/database"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1.5 text-xs font-bold text-[#0F172A] transition hover:border-[#1D4ED8] hover:text-[#0F172A]"
+              >
+                <Database className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                Database Inspector
+              </Link>
+            </div>
           </div>
 
           <nav
             aria-label="Admin sections"
-            className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#1F2937] bg-[#111827] p-1.5 sm:grid-cols-4 lg:grid-cols-7"
+            className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-1.5 sm:grid-cols-4 lg:grid-cols-7 shadow-[0_2px_12px_rgba(15,23,42,0.06)]"
           >
             {(
               [
@@ -939,14 +955,14 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                   onClick={() => setActiveTab(tab.id)}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2.5 text-xs font-bold whitespace-nowrap transition ${
                     isActive
-                      ? "bg-[#2563EB] text-white shadow-glow"
-                      : "text-slate-300 hover:bg-[#090D16] hover:text-white"
+                      ? "bg-[#1D4ED8] text-white shadow-glow"
+                      : "text-[#334155] hover:bg-[#EEF2F7] hover:text-[#0F172A]"
                   }`}
                 >
-                  <Icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? "text-white" : "text-slate-400"}`} />
+                  <Icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? "text-[#0F172A]" : "text-[#64748B]"}`} />
                   <span>{tab.label}</span>
                   {tab.badgeCount > 0 && (
-                    <span className="rounded bg-[#F97316] px-1.5 py-0.5 font-mono text-[10px] font-black leading-none text-slate-950">
+                    <span className="rounded bg-[#EA580C] px-1.5 py-0.5 font-mono text-[10px] font-black leading-none text-slate-950">
                       {tab.badgeCount}
                     </span>
                   )}
@@ -960,8 +976,8 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
           <div
             className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-semibold ${
               statusMessage.type === "ok"
-                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
-                : "border-red-500/40 bg-red-500/15 text-red-200"
+                ? "border-[#059669]/40 bg-[#059669]/10 text-[#059669]"
+                : "border-[#DC2626]/40 bg-[#DC2626]/10 text-[#DC2626]"
             }`}
           >
             {statusMessage.type === "ok" ? (
@@ -993,19 +1009,19 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
 
           return (
             <section className="broadcast-card space-y-5 p-5 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F2937] pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
                 <div>
-                  <h2 className="font-display text-base font-bold uppercase tracking-wider text-white">
+                  <h2 className="font-display text-base font-bold uppercase tracking-wider text-[#0F172A]">
                     Player Auction Registration Queue
                   </h2>
-                  <p className="mt-0.5 text-xs text-slate-400">
+                  <p className="mt-0.5 text-xs text-[#64748B]">
                     Review incoming registrations from /register-player, inspect
                     uploaded photos, assign auction base prices, and approve
                     players into the live pool.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-1 rounded-lg border border-[#1F2937] bg-[#090D16] p-1 text-xs font-bold">
+                <div className="flex flex-wrap gap-1 rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] p-1 text-xs font-bold">
                   {(
                     [
                       { id: "PENDING", label: `Pending (${pendingCount})` },
@@ -1020,8 +1036,8 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                       onClick={() => setRegFilter(f.id)}
                       className={`rounded-md px-2.5 py-1.5 transition ${
                         regFilter === f.id
-                          ? "bg-[#2563EB] text-white"
-                          : "text-slate-400 hover:text-white"
+                          ? "bg-[#1D4ED8] text-white"
+                          : "text-[#64748B] hover:text-[#0F172A]"
                       }`}
                     >
                       {f.label}
@@ -1031,10 +1047,10 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
               </div>
 
               {filteredRegs.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#1F2937] bg-[#090D16] p-8 text-center text-xs text-slate-400">
+                <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#EEF2F7] p-8 text-center text-xs text-[#64748B]">
                   No player registrations in the {regFilter.toLowerCase()} queue.
                   Players can apply publicly at{" "}
-                  <code className="font-mono text-[#2563EB]">/register-player</code>.
+                  <code className="font-mono text-[#1D4ED8]">/register-player</code>.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -1055,18 +1071,18 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                             size="lg"
                             accentColor={
                               regStatus === "APPROVED"
-                                ? "#10B981"
+                                ? "#059669"
                                 : regStatus === "REJECTED"
-                                  ? "#EF4444"
-                                  : "#F97316"
+                                  ? "#DC2626"
+                                  : "#EA580C"
                             }
                           />
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <h3 className="truncate font-display text-base font-bold text-white">
+                              <h3 className="truncate font-display text-base font-bold text-[#0F172A]">
                                 {player.name}
                                 {player.jersey_number !== null && (
-                                  <span className="ml-1.5 font-mono text-xs text-slate-400">
+                                  <span className="ml-1.5 font-mono text-xs text-[#64748B]">
                                     #{player.jersey_number}
                                   </span>
                                 )}
@@ -1074,24 +1090,24 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                               <span
                                 className={`rounded-md border px-2 py-0.5 text-[10px] font-black uppercase ${
                                   regStatus === "APPROVED"
-                                    ? "border-[#10B981]/50 bg-[#10B981]/15 text-[#10B981]"
+                                    ? "border-[#059669]/50 bg-[#059669]/15 text-[#059669]"
                                     : regStatus === "REJECTED"
-                                      ? "border-[#EF4444]/50 bg-[#EF4444]/15 text-red-300"
-                                      : "border-[#F97316]/60 bg-[#F97316]/15 text-[#F97316]"
+                                      ? "border-[#DC2626]/50 bg-[#DC2626]/15 text-[#DC2626]"
+                                      : "border-[#EA580C]/60 bg-[#EA580C]/15 text-[#EA580C]"
                                 }`}
                               >
                                 {regStatus}
                               </span>
                             </div>
 
-                            <p className="text-xs text-slate-300">
-                              <strong className="text-[#2563EB]">
+                            <p className="text-xs text-[#334155]">
+                              <strong className="text-[#1D4ED8]">
                                 {player.role.replace("_", " ")}
                               </strong>{" "}
                               · {player.batting_style} · {player.bowling_style}
                             </p>
 
-                            <p className="text-[11px] text-slate-400">
+                            <p className="text-[11px] text-[#64748B]">
                               {player.nationality}
                               {player.age ? ` · Age ${player.age}` : ""}
                               {player.contact_phone ? ` · ${player.contact_phone}` : ""}
@@ -1099,16 +1115,16 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                             </p>
 
                             {player.stats_summary && (
-                              <p className="mt-1.5 rounded-lg border border-[#1F2937] bg-[#090D16] p-2 text-xs leading-relaxed text-slate-300">
+                              <p className="mt-1.5 rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] p-2 text-xs leading-relaxed text-[#334155]">
                                 {player.stats_summary}
                               </p>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-end justify-between gap-2 border-t border-[#1F2937] pt-3">
+                        <div className="flex flex-wrap items-end justify-between gap-2 border-t border-[#E2E8F0] pt-3">
                           <div className="w-40">
-                            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                               Auction Base Price (₹)
                             </label>
                             <input
@@ -1133,7 +1149,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                               onClick={() =>
                                 handleReviewRegistration(player, "APPROVED")
                               }
-                              className="inline-flex items-center gap-1 rounded-md bg-[#10B981] px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-md bg-[#059669] px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-[#059669] disabled:opacity-50"
                             >
                               <Check className="h-3.5 w-3.5" />
                               <span>
@@ -1149,7 +1165,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                                 onClick={() =>
                                   handleReviewRegistration(player, "REJECTED")
                                 }
-                                className="inline-flex items-center gap-1 rounded-md border border-[#EF4444]/50 bg-[#EF4444]/15 px-3 py-2 text-xs font-bold text-red-200 transition hover:bg-[#EF4444]/25 disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-md border border-[#DC2626]/50 bg-[#DC2626]/15 px-3 py-2 text-xs font-bold text-[#DC2626] transition hover:bg-[#DC2626]/25 disabled:opacity-50"
                               >
                                 <X className="h-3.5 w-3.5" />
                                 <span>Reject</span>
@@ -1183,18 +1199,18 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
               onSubmit={handleCreateTeam}
               className="broadcast-card space-y-3.5 p-5 lg:col-span-5"
             >
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <h2 className="text-sm font-black uppercase tracking-wider text-white">
+              <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+                <h2 className="text-sm font-black uppercase tracking-wider text-[#0F172A]">
                   Register Franchise &amp; Login
                 </h2>
-                <span className="font-mono text-xs text-sky-300">
+                <span className="font-mono text-xs text-[#1D4ED8]">
                   {data.teams.length}/{data.config.max_teams} slots
                 </span>
               </div>
 
               <div className="grid grid-cols-3 gap-2.5">
                 <div className="col-span-2">
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                  <label className="mb-1 block text-[11px] font-semibold text-[#64748B]">
                     Team Name
                   </label>
                   <input
@@ -1206,7 +1222,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                  <label className="mb-1 block text-[11px] font-semibold text-[#64748B]">
                     Code
                   </label>
                   <input
@@ -1222,7 +1238,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                  <label className="mb-1 block text-[11px] font-semibold text-[#64748B]">
                     Team Principal
                   </label>
                   <input
@@ -1234,7 +1250,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                  <label className="mb-1 block text-[11px] font-semibold text-[#64748B]">
                     Principal Email
                   </label>
                   <input
@@ -1248,8 +1264,8 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
               </div>
 
               {/* Team Logo Upload */}
-              <div className="rounded-xl border border-[#1F2937] bg-[#090D16] p-3">
-                <label className="mb-2 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-3">
+                <label className="mb-2 block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                   Team Logo (JPG, PNG, or WebP · Max 5 MB)
                 </label>
                 <div className="flex items-center justify-between gap-3">
@@ -1258,18 +1274,18 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                       name={tName || "Team"}
                       shortCode={tCode || "TM"}
                       logoUrl={tLogoUrl}
-                      primaryColor="#2563EB"
+                      primaryColor="#1D4ED8"
                       size="lg"
                     />
                     <div className="min-w-0 text-xs">
-                      <p className="truncate font-semibold text-white">
+                      <p className="truncate font-semibold text-[#0F172A]">
                         {tLogoUploading
                           ? "Uploading team logo..."
                           : tLogoUrl
                             ? "Logo uploaded"
                             : "Optional franchise crest"}
                       </p>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-[#64748B]">
                         Shown on Dashboard, Live Match, Auction &amp; Team Portal
                       </p>
                     </div>
@@ -1310,7 +1326,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
               </div>
 
               <div>
-                <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                <label className="mb-1 block text-[11px] font-semibold text-[#64748B]">
                   Auction Purse Limit (₹)
                 </label>
                 <input
@@ -1323,8 +1339,8 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                 />
               </div>
 
-              <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 space-y-2.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-sky-300">
+              <div className="rounded-xl border border-[#1D4ED8]/35 bg-[#1D4ED8]/10 p-3 space-y-2.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#1D4ED8]">
                   Dedicated Team Portal Credentials (bcryptjs cost=12)
                 </p>
                 <div className="grid grid-cols-2 gap-2">
@@ -1366,12 +1382,12 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
 
             {/* Existing Teams Management */}
             <div className="broadcast-card p-5 lg:col-span-7">
-              <h2 className="border-b border-slate-800 pb-3 text-sm font-black uppercase tracking-wider text-white">
+              <h2 className="border-b border-[#E2E8F0] pb-3 text-sm font-black uppercase tracking-wider text-[#0F172A]">
                 Registered Franchises ({data.teams.length})
               </h2>
               <div className="mt-4 space-y-3">
                 {data.teams.length === 0 && (
-                  <div className="rounded-xl border border-dashed border-[#1F2937] bg-[#090D16] p-6 text-center text-xs text-slate-400">
+                  <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#EEF2F7] p-6 text-center text-xs text-[#64748B]">
                     No teams registered yet. Use the form on the left to register your first franchise.
                   </div>
                 )}
@@ -1397,22 +1413,22 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                             size="lg"
                           />
                           <div>
-                            <p className="text-sm font-black text-white">
+                            <p className="text-sm font-black text-[#0F172A]">
                               {team.name}
                             </p>
-                            <p className="text-xs text-slate-400">
+                            <p className="text-xs text-[#64748B]">
                               Principal:{" "}
-                              <span className="text-slate-200">
+                              <span className="text-[#0F172A]">
                                 {team.principal_name || "Unassigned"}
                               </span>
                             </p>
-                            <p className="mt-0.5 text-[11px] text-slate-400">
+                            <p className="mt-0.5 text-[11px] text-[#64748B]">
                               Login:{" "}
-                              <code className="font-mono text-sky-300">
+                              <code className="font-mono text-[#1D4ED8]">
                                 {account?.username || "none"}
                               </code>{" "}
                               · Purse Left:{" "}
-                              <strong className="font-mono text-emerald-300">
+                              <strong className="font-mono text-[#059669]">
                                 {formatCurrencyINR(team.purse_remaining)}
                               </strong>{" "}
                               / {formatCurrencyINR(team.purse_limit)}
@@ -1487,14 +1503,14 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                       </div>
 
                       {/* Team Squad Roster with Per-Player Remove Action */}
-                      <div className="border-t border-slate-800/80 pt-3">
+                      <div className="border-t border-[#E2E8F0] pt-3">
                         <div className="mb-2 flex items-center justify-between">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                             Assigned Squad ({teamPlayers.length})
                           </span>
                         </div>
                         {teamPlayers.length === 0 ? (
-                          <p className="text-[11px] text-slate-500">
+                          <p className="text-[11px] text-[#64748B]">
                             No players currently assigned to {team.name}.
                           </p>
                         ) : (
@@ -1507,18 +1523,18 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                               return (
                                 <div
                                   key={player.id}
-                                  className="flex items-center justify-between gap-2 rounded-lg border border-[#1F2937] bg-[#090D16] px-3 py-2"
+                                  className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] px-3 py-2"
                                 >
                                   <div className="min-w-0">
-                                    <p className="truncate text-xs font-bold text-white">
+                                    <p className="truncate text-xs font-bold text-[#0F172A]">
                                       {player.name}
                                       {player.jersey_number !== null && (
-                                        <span className="ml-1.5 font-mono text-[10px] text-slate-400">
+                                        <span className="ml-1.5 font-mono text-[10px] text-[#64748B]">
                                           #{player.jersey_number}
                                         </span>
                                       )}
                                     </p>
-                                    <p className="text-[10px] text-slate-400">
+                                    <p className="text-[10px] text-[#64748B]">
                                       {player.role.replace("_", " ")}
                                       {paid > 0
                                         ? ` · ${formatCurrencyINR(paid)}`
@@ -1531,7 +1547,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                                     onClick={() =>
                                       handleRemovePlayerFromTeam(player, team.name)
                                     }
-                                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#EF4444]/45 bg-[#EF4444]/10 px-2 py-1 text-[11px] font-semibold text-red-200 transition hover:bg-[#EF4444]/25 disabled:opacity-50"
+                                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#DC2626]/45 bg-[#DC2626]/10 px-2 py-1 text-[11px] font-semibold text-[#DC2626] transition hover:bg-[#DC2626]/25 disabled:opacity-50"
                                     title={`Remove ${player.name} from ${team.name}`}
                                   >
                                     <UserMinus className="h-3 w-3" />
@@ -1560,13 +1576,42 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                 onSubmit={handleCreateController}
                 className="broadcast-card space-y-3 p-5"
               >
-                <div className="border-b border-slate-800 pb-2.5">
-                  <h2 className="text-sm font-black uppercase tracking-wider text-white">
+                <div className="border-b border-[#E2E8F0] pb-2.5">
+                  <h2 className="text-sm font-black uppercase tracking-wider text-[#0F172A]">
                     Create Match Referee / Controller
                   </h2>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
-                    Create match referee credentials before a match starts, then assign them to a fixture.
+                  <p className="mt-0.5 text-[11px] text-[#64748B]">
+                    Choose Referee or Controller designation, then assign them to a scheduled fixture.
                   </p>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                    Account Type
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] p-1">
+                    <button
+                      type="button"
+                      onClick={() => setCDesignation("REFEREE")}
+                      className={`rounded-md py-1.5 text-xs font-bold transition ${
+                        cDesignation === "REFEREE"
+                          ? "bg-[#1D4ED8] text-white shadow-[0_2px_8px_rgba(29,78,216,0.22)]"
+                          : "text-[#64748B] hover:text-[#0F172A]"
+                      }`}
+                    >
+                      Match Referee
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCDesignation("CONTROLLER")}
+                      className={`rounded-md py-1.5 text-xs font-bold transition ${
+                        cDesignation === "CONTROLLER"
+                          ? "bg-[#1D4ED8] text-white shadow-[0_2px_8px_rgba(29,78,216,0.22)]"
+                          : "text-[#64748B] hover:text-[#0F172A]"
+                      }`}
+                    >
+                      Match Controller
+                    </button>
+                  </div>
                 </div>
                 <input
                   required
@@ -1580,7 +1625,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                     required
                     value={cUsername}
                     onChange={(e) => setCUsername(e.target.value)}
-                    placeholder="ref_sanjay"
+                    placeholder={cDesignation === "REFEREE" ? "ref_sanjay" : "ctrl_sanjay"}
                     className="broadcast-input"
                   />
                   <input
@@ -1606,7 +1651,11 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                   className="broadcast-btn-primary w-full"
                 >
                   <Plus className="h-4 w-4" />
-                  <span>Create Match Referee Account</span>
+                  <span>
+                    {cDesignation === "REFEREE"
+                      ? "Create Match Referee Account"
+                      : "Create Match Controller Account"}
+                  </span>
                 </button>
               </form>
 
@@ -1615,7 +1664,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                 onSubmit={handleCreateMatch}
                 className="broadcast-card space-y-3 p-5"
               >
-                <h2 className="border-b border-slate-800 pb-2.5 text-sm font-black uppercase tracking-wider text-white">
+                <h2 className="border-b border-[#E2E8F0] pb-2.5 text-sm font-black uppercase tracking-wider text-[#0F172A]">
                   Schedule New Fixture
                 </h2>
                 <input
@@ -1701,18 +1750,18 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
             {/* Match Referees & Fixture Assignments */}
             <div className="space-y-6 lg:col-span-7">
               <div className="broadcast-card space-y-3 p-5">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <h2 className="text-sm font-black uppercase tracking-wider text-white">
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+                  <h2 className="text-sm font-black uppercase tracking-wider text-[#0F172A]">
                     Match Referees &amp; Controllers
                   </h2>
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-[#64748B]">
                     {data.controllers.length} Registered
                   </span>
                 </div>
 
                 {data.controllers.length === 0 ? (
-                  <div className="rounded-lg border border-dashed border-slate-800 bg-[#090D16] p-4 text-center text-xs text-slate-400">
-                    No match referees created yet. Create a Match Referee account on the left before the match.
+                  <div className="rounded-lg border border-dashed border-[#E2E8F0] bg-[#EEF2F7] p-4 text-center text-xs text-[#64748B]">
+                    No match referees or controllers created yet. Create an account on the left before assigning a match.
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -1722,10 +1771,10 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                         className="broadcast-panel flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
                       >
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-bold text-white">
+                          <p className="truncate text-xs font-bold text-[#0F172A]">
                             {c.display_name}
                           </p>
-                          <p className="truncate font-mono text-[11px] text-slate-400">
+                          <p className="truncate font-mono text-[11px] text-[#64748B]">
                             @{c.username} · {c.email}
                           </p>
                         </div>
@@ -1733,7 +1782,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                           type="button"
                           disabled={busy}
                           onClick={() => handleDeleteController(c.id, c.username)}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-2.5 py-1 text-[11px] font-semibold text-red-300 transition hover:bg-[#EF4444]/20 disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-md border border-[#DC2626]/40 bg-[#DC2626]/10 px-2.5 py-1 text-[11px] font-semibold text-[#DC2626] transition hover:bg-[#DC2626]/20 disabled:opacity-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           <span>Remove</span>
@@ -1745,17 +1794,17 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
               </div>
 
               <div className="broadcast-card space-y-4 p-5">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <h2 className="text-sm font-black uppercase tracking-wider text-white">
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+                  <h2 className="text-sm font-black uppercase tracking-wider text-[#0F172A]">
                     Fixture Assignments &amp; Result Overrides
                   </h2>
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-[#64748B]">
                     {data.matches.length} Fixtures
                   </span>
                 </div>
 
                 {data.matches.length === 0 ? (
-                  <div className="rounded-lg border border-dashed border-slate-800 bg-[#090D16] p-4 text-center text-xs text-slate-400">
+                  <div className="rounded-lg border border-dashed border-[#E2E8F0] bg-[#EEF2F7] p-4 text-center text-xs text-[#64748B]">
                     No matches scheduled yet. Schedule a fixture on the left once teams are registered.
                   </div>
                 ) : (
@@ -1770,15 +1819,15 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
-                              <p className="text-xs font-black text-white">
+                              <p className="text-xs font-black text-[#0F172A]">
                                 {m.title} ·{" "}
-                                <span className="text-sky-300">
+                                <span className="text-[#1D4ED8]">
                                   {tA?.short_code} vs {tB?.short_code}
                                 </span>
                               </p>
-                              <p className="text-[11px] text-slate-400">
+                              <p className="text-[11px] text-[#64748B]">
                                 {m.venue} · Status:{" "}
-                                <strong className="text-amber-300">{m.status}</strong>
+                                <strong className="text-[#EA580C]">{m.status}</strong>
                               </p>
                             </div>
                             <div className="flex items-center gap-2">
@@ -1845,18 +1894,18 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
             {/* Auction Gavel Console */}
             <div className="space-y-6 lg:col-span-5">
               <div className="broadcast-card space-y-4 p-5">
-                <h2 className="border-b border-slate-800 pb-2.5 text-sm font-black uppercase tracking-wider text-amber-300">
+                <h2 className="border-b border-[#E2E8F0] pb-2.5 text-sm font-black uppercase tracking-wider text-[#EA580C]">
                   Live Auction Gavel Controls
                 </h2>
                 {activeAuctionPlayer ? (
-                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
-                    <p className="text-[11px] font-bold uppercase text-amber-300">
+                  <div className="rounded-xl border border-[#EA580C]/40 bg-[#EA580C]/10 p-4">
+                    <p className="text-[11px] font-bold uppercase text-[#EA580C]">
                       Currently On Block
                     </p>
-                    <p className="mt-1 text-lg font-black text-white">
+                    <p className="mt-1 text-lg font-black text-[#0F172A]">
                       {activeAuctionPlayer.name}
                     </p>
-                    <p className="text-xs text-slate-300">
+                    <p className="text-xs text-[#334155]">
                       Base: {formatCurrencyINR(activeAuctionPlayer.base_price)}
                     </p>
                     <div className="mt-3 flex gap-2">
@@ -1869,7 +1918,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                             outcome: "SOLD",
                           })
                         }
-                        className="broadcast-btn-primary flex-1 bg-emerald-500 hover:bg-emerald-400"
+                        className="broadcast-btn-primary flex-1 bg-[#059669] hover:bg-[#059669]"
                       >
                         HAMMER SOLD
                       </button>
@@ -1889,14 +1938,14 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-400">
-                    Select any UPCOMING or UNSOLD player below to put on the auction block.
+                  <p className="text-xs text-[#64748B]">
+                    Select any POOL or UNSOLD player below to put on the auction block.
                   </p>
                 )}
 
                 {/* Add New Player */}
                 <form onSubmit={handleCreatePlayer} className="space-y-2.5 pt-2">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#334155]">
                     Add Player to Pool / Squad
                   </p>
                   <input
@@ -1960,7 +2009,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
 
             {/* Player Database Override Table */}
             <div className="broadcast-card p-5 lg:col-span-7">
-              <h2 className="border-b border-slate-800 pb-3 text-sm font-black uppercase tracking-wider text-white">
+              <h2 className="border-b border-[#E2E8F0] pb-3 text-sm font-black uppercase tracking-wider text-[#0F172A]">
                 All Players: Auction &amp; Stat Override Controls ({data.players.length})
               </h2>
               <div className="mt-3 max-h-[540px] space-y-2 overflow-y-auto pr-1">
@@ -1972,16 +2021,17 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                       className="broadcast-panel flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
                     >
                       <div>
-                        <p className="font-bold text-white">
+                        <p className="font-bold text-[#0F172A]">
                           {p.name}{" "}
-                          <span className="font-mono text-slate-400">
+                          <span className="font-mono text-[#64748B]">
                             #{p.jersey_number ?? "--"}
                           </span>
                         </p>
-                        <p className="text-[11px] text-slate-400">
-                          {pTeam?.name || "Auction Pool"} · {p.role} ·{" "}
-                          <span className="text-amber-300">{p.auction_status}</span> ·{" "}
-                          {p.runs_scored}R / {p.wickets_taken}W
+                        <p className="text-[11px] text-[#64748B]">
+                          {pTeam?.name || "Auction Pool"} · {p.role.replace("_", " ")} ·{" "}
+                          <span className="font-semibold text-[#EA580C]">
+                            {p.auction_status}
+                          </span>
                         </p>
                       </div>
 
@@ -1993,7 +2043,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                             onClick={() =>
                               handleRemovePlayerFromTeam(p, pTeam?.name)
                             }
-                            className="inline-flex items-center gap-1 rounded-md border border-[#EF4444]/45 bg-[#EF4444]/10 px-2.5 py-1 text-[11px] font-bold text-red-200 transition hover:bg-[#EF4444]/25 disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-md border border-[#DC2626]/45 bg-[#DC2626]/10 px-2.5 py-1 text-[11px] font-bold text-[#DC2626] transition hover:bg-[#DC2626]/25 disabled:opacity-50"
                           >
                             <UserMinus className="h-3 w-3" />
                             <span>Remove from Team</span>
@@ -2010,7 +2060,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                                   playerId: p.id,
                                 })
                               }
-                              className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-500/25"
+                              className="rounded-md border border-[#EA580C]/40 bg-[#EA580C]/10 px-2.5 py-1 text-[11px] font-bold text-[#EA580C] hover:bg-[#EA580C]/10"
                             >
                               Put On Block
                             </button>
@@ -2075,21 +2125,21 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
         {/* TAB 4: TOURNAMENT DESK MESSAGES INBOX */}
         {activeTab === "messages" && (
           <section className="broadcast-card space-y-5 p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F2937] pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
               <div>
-                <h2 className="font-display text-base font-bold uppercase tracking-wider text-white">
+                <h2 className="font-display text-base font-bold uppercase tracking-wider text-[#0F172A]">
                   Tournament Desk Messages ({(data.contactMessages || []).length})
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-400">
+                <p className="mt-0.5 text-xs text-[#64748B]">
                   All inquiries submitted via the /contact form appear here in real time.
                 </p>
               </div>
             </div>
 
             {(!data.contactMessages || data.contactMessages.length === 0) ? (
-              <div className="rounded-xl border border-dashed border-[#1F2937] bg-[#090D16] p-8 text-center text-xs text-slate-400">
+              <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#EEF2F7] p-8 text-center text-xs text-[#64748B]">
                 No messages received yet. Submissions from{" "}
-                <code className="font-mono text-[#2563EB]">/contact</code> will appear here automatically.
+                <code className="font-mono text-[#1D4ED8]">/contact</code> will appear here automatically.
               </div>
             ) : (
               <div className="space-y-4">
@@ -2099,10 +2149,10 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                   const savedStatus = msg.status ?? "OPEN";
                   const statusStyle =
                     savedStatus === "RESOLVED"
-                      ? "border-[#10B981]/50 bg-[#10B981]/15 text-[#10B981]"
+                      ? "border-[#059669]/40 bg-[#059669]/10 text-[#059669]"
                       : savedStatus === "IN_PROGRESS"
-                        ? "border-[#2563EB]/60 bg-[#2563EB]/20 text-blue-300"
-                        : "border-[#F97316]/60 bg-[#F97316]/15 text-[#F97316]";
+                        ? "border-[#1D4ED8]/40 bg-[#1D4ED8]/10 text-[#1D4ED8]"
+                        : "border-[#EA580C]/40 bg-[#EA580C]/10 text-[#EA580C]";
 
                   return (
                     <article
@@ -2112,7 +2162,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded bg-[#2563EB]/20 border border-[#2563EB]/50 px-2 py-0.5 font-mono text-[10px] font-bold text-blue-300">
+                            <span className="rounded bg-[#1D4ED8]/20 border border-[#1D4ED8]/50 px-2 py-0.5 font-mono text-[10px] font-bold text-[#1D4ED8]">
                               {msg.ticket_code}
                             </span>
                             <span
@@ -2120,23 +2170,23 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                             >
                               {savedStatus.replace("_", " ")}
                             </span>
-                            <span className="rounded border border-[#1F2937] bg-[#090D16] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                            <span className="rounded border border-[#E2E8F0] bg-[#EEF2F7] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#334155]">
                               {msg.category.replace(/_/g, " ")}
                             </span>
-                            <span className="font-mono text-[11px] text-slate-500">
+                            <span className="font-mono text-[11px] text-[#64748B]">
                               {new Date(msg.created_at).toLocaleString()}
                             </span>
                           </div>
-                          <h3 className="font-display text-base font-bold text-white">
+                          <h3 className="font-display text-base font-bold text-[#0F172A]">
                             {msg.subject}
                           </h3>
-                          <p className="text-xs text-slate-400">
+                          <p className="text-xs text-[#64748B]">
                             From:{" "}
-                            <strong className="text-slate-200">{msg.name}</strong>{" "}
+                            <strong className="text-[#0F172A]">{msg.name}</strong>{" "}
                             (
                             <a
                               href={`mailto:${msg.email}`}
-                              className="font-mono text-[#2563EB] hover:underline"
+                              className="font-mono text-[#1D4ED8] hover:underline"
                             >
                               {msg.email}
                             </a>
@@ -2166,14 +2216,14 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                         </div>
                       </div>
 
-                      <p className="whitespace-pre-wrap rounded-lg border border-[#1F2937] bg-[#090D16] p-3 text-xs leading-relaxed text-slate-200">
+                      <p className="whitespace-pre-wrap rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] p-3 text-xs leading-relaxed text-[#0F172A]">
                         {msg.message}
                       </p>
 
                       {/* Inline Ticket Status & Official Response Editor */}
-                      <div className="space-y-2.5 border-t border-[#1F2937] pt-3">
+                      <div className="space-y-2.5 border-t border-[#E2E8F0] pt-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                          <label className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                             Official Response &amp; Progress (Visible on /contact tracker)
                           </label>
                           <div className="flex items-center gap-2">
@@ -2232,53 +2282,28 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                 onSubmit={handleSaveWhatsAppConfig}
                 className="broadcast-card space-y-4 p-5"
               >
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
                   <div>
-                    <h2 className="text-sm font-black uppercase tracking-wider text-white">
+                    <h2 className="text-sm font-black uppercase tracking-wider text-[#0F172A]">
                       WhatsApp Community Alerts
                     </h2>
-                    <p className="mt-0.5 text-[11px] text-slate-400">
-                      Auto-queues ready-to-share alerts for Next Match, Toss Result, Winner, and Man of the Match.
+                    <p className="mt-0.5 text-[11px] text-[#64748B]">
+                      Auto-queue alerts for fixtures, toss, results, and match breaks.
                     </p>
                   </div>
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-200">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-[#0F172A]">
                     <input
                       type="checkbox"
                       checked={waEnabled}
                       onChange={(e) => setWaEnabled(e.target.checked)}
-                      className="h-4 w-4 accent-[#10B981]"
+                      className="h-4 w-4 accent-[#059669]"
                     />
                     <span>{waEnabled ? "Active" : "Paused"}</span>
                   </label>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-xs font-bold uppercase text-slate-400">
-                    Community Name
-                  </label>
-                  <input
-                    value={waCommunityName}
-                    onChange={(e) => setWaCommunityName(e.target.value)}
-                    placeholder="BCA Premier League Community"
-                    className="broadcast-input text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-bold uppercase text-slate-400">
-                    Public Live Scoreboard Link (Optional)
-                  </label>
-                  <input
-                    type="url"
-                    value={waPublicUrl}
-                    onChange={(e) => setWaPublicUrl(e.target.value)}
-                    placeholder="https://your-domain.com/dashboard"
-                    className="broadcast-input font-mono text-xs"
-                  />
-                </div>
-
-                <div className="space-y-2 rounded-xl border border-[#1F2937] bg-[#090D16] p-3.5 text-xs text-slate-200">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-3.5 text-xs text-[#0F172A]">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                     Auto-Queue Triggers
                   </p>
                   <label className="flex items-center gap-2">
@@ -2286,72 +2311,132 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                       type="checkbox"
                       checked={waNotifyNext}
                       onChange={(e) => setWaNotifyNext(e.target.checked)}
-                      className="h-4 w-4 accent-[#2563EB]"
+                      className="h-4 w-4 accent-[#1D4ED8]"
                     />
-                    <span>Next Match Scheduled (Team names, venue &amp; time)</span>
+                    <span>Next Match Scheduled</span>
                   </label>
                   <label className="flex items-center gap-2">
                     <input
                       type="checkbox"
                       checked={waNotifyToss}
                       onChange={(e) => setWaNotifyToss(e.target.checked)}
-                      className="h-4 w-4 accent-[#2563EB]"
+                      className="h-4 w-4 accent-[#1D4ED8]"
                     />
-                    <span>Toss Result (Winner &amp; BAT/BOWL decision)</span>
+                    <span>Toss Result</span>
                   </label>
                   <label className="flex items-center gap-2">
                     <input
                       type="checkbox"
                       checked={waNotifyComplete}
                       onChange={(e) => setWaNotifyComplete(e.target.checked)}
-                      className="h-4 w-4 accent-[#2563EB]"
+                      className="h-4 w-4 accent-[#1D4ED8]"
                     />
-                    <span>Match Completed (Winner, scores &amp; Man of the Match)</span>
+                    <span>Match Completed &amp; Man of the Match</span>
                   </label>
                   <label className="flex items-center gap-2">
                     <input
                       type="checkbox"
                       checked={waIncludeUpNext}
                       onChange={(e) => setWaIncludeUpNext(e.target.checked)}
-                      className="h-4 w-4 accent-[#10B981]"
+                      className="h-4 w-4 accent-[#059669]"
                     />
-                    <span>Continue with Up Next match inside Result alert</span>
+                    <span>Include Up Next Match in Result Alert</span>
                   </label>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="broadcast-btn-primary w-full"
+                >
+                  <Save className="h-4 w-4" />
+                  <span>Save Alert Settings</span>
+                </button>
+              </form>
+
+              {/* Break Announcements: Break, Tea Break & Lunch Break */}
+              <div className="broadcast-card space-y-3 p-5">
+                <div className="border-b border-[#E2E8F0] pb-2.5">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#0F172A]">
+                    Break Alerts
+                  </h3>
+                  <p className="mt-0.5 text-[11px] text-[#64748B]">
+                    Queue a Break, Tea Break, or Lunch Break notice for the WhatsApp Community.
+                  </p>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold uppercase text-[#64748B]">
+                    Resume Time / Note (Optional)
+                  </label>
+                  <input
+                    value={waBreakNote}
+                    onChange={(e) => setWaBreakNote(e.target.value)}
+                    placeholder="e.g. Play resumes at 2:15 PM"
+                    className="broadcast-input text-xs"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
                   <button
-                    type="submit"
+                    type="button"
                     disabled={busy}
-                    className="broadcast-btn-primary flex-1"
+                    onClick={() =>
+                      handleWhatsAppAction(
+                        {
+                          action: "SEND_BREAK_ALERT",
+                          breakType: "BREAK",
+                          resumeNote: waBreakNote.trim() || undefined,
+                        },
+                        "Break alert added to the WhatsApp share queue."
+                      )
+                    }
+                    className="rounded-lg border border-[#059669]/50 bg-[#059669]/10 px-2.5 py-2 text-xs font-bold text-[#059669] transition hover:bg-[#059669] hover:text-white disabled:opacity-50"
                   >
-                    <Save className="h-4 w-4" />
-                    <span>Save Alert Settings</span>
+                    Break
                   </button>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() =>
                       handleWhatsAppAction(
-                        { action: "TEST" },
-                        "Test WhatsApp alert added to the share queue."
+                        {
+                          action: "SEND_BREAK_ALERT",
+                          breakType: "TEA_BREAK",
+                          resumeNote: waBreakNote.trim() || undefined,
+                        },
+                        "Tea Break alert added to the WhatsApp share queue."
                       )
                     }
-                    className="broadcast-btn-secondary"
+                    className="rounded-lg border border-[#EA580C]/50 bg-[#EA580C]/10 px-2.5 py-2 text-xs font-bold text-[#EA580C] transition hover:bg-[#EA580C] hover:text-white disabled:opacity-50"
                   >
-                    <Send className="h-4 w-4" />
-                    <span>Test Alert</span>
+                    Tea Break
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      handleWhatsAppAction(
+                        {
+                          action: "SEND_BREAK_ALERT",
+                          breakType: "LUNCH_BREAK",
+                          resumeNote: waBreakNote.trim() || undefined,
+                        },
+                        "Lunch Break alert added to the WhatsApp share queue."
+                      )
+                    }
+                    className="rounded-lg border border-[#1D4ED8]/50 bg-[#1D4ED8]/10 px-2.5 py-2 text-xs font-bold text-[#1D4ED8] transition hover:bg-[#1D4ED8] hover:text-white disabled:opacity-50"
+                  >
+                    Lunch Break
                   </button>
                 </div>
-              </form>
+              </div>
 
               {/* On-Demand Match Alert Generator */}
               <div className="broadcast-card space-y-3 p-5">
-                <h3 className="border-b border-slate-800 pb-2.5 text-xs font-black uppercase tracking-wider text-white">
+                <h3 className="border-b border-[#E2E8F0] pb-2.5 text-xs font-black uppercase tracking-wider text-[#0F172A]">
                   Generate Match Alert On Demand
                 </h3>
                 {data.matches.length === 0 ? (
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-[#64748B]">
                     Schedule a match first to generate Next Match, Toss, or Result alerts.
                   </p>
                 ) : (
@@ -2382,8 +2467,8 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                           onClick={() => setWaManualEvent(ev.id)}
                           className={`rounded-lg border py-2 text-[11px] font-bold transition ${
                             waManualEvent === ev.id
-                              ? "border-[#2563EB] bg-[#2563EB]/20 text-white"
-                              : "border-[#1F2937] bg-[#090D16] text-slate-400 hover:text-white"
+                              ? "border-[#1D4ED8] bg-[#1D4ED8]/20 text-[#0F172A]"
+                              : "border-[#E2E8F0] bg-[#EEF2F7] text-[#64748B] hover:text-[#0F172A]"
                           }`}
                         >
                           {ev.label}
@@ -2403,7 +2488,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                           "Match alert queued and ready to share on WhatsApp."
                         )
                       }
-                      className="broadcast-btn-primary w-full bg-[#10B981] text-slate-950 hover:bg-emerald-400"
+                      className="broadcast-btn-primary w-full bg-[#059669] text-white hover:bg-[#047857]"
                     >
                       <Send className="h-4 w-4" />
                       <span>Add Alert to Share Queue</span>
@@ -2415,13 +2500,13 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
 
             {/* Manual Queue & One-Click WhatsApp Share */}
             <div className="broadcast-card space-y-4 p-5 lg:col-span-7">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
                 <div>
-                  <h2 className="text-sm font-black uppercase tracking-wider text-white">
+                  <h2 className="text-sm font-black uppercase tracking-wider text-[#0F172A]">
                     WhatsApp Share Queue
                   </h2>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
-                    Every scheduled match, toss, and final result appears here ready for one-click WhatsApp sharing.
+                  <p className="mt-0.5 text-[11px] text-[#64748B]">
+                    Every scheduled match, toss result, match outcome, and break announcement appears here ready for one-click WhatsApp sharing.
                   </p>
                 </div>
                 {(data.whatsappLogs || []).length > 0 && (
@@ -2443,8 +2528,8 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
               </div>
 
               {(data.whatsappLogs || []).length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-800 bg-[#090D16] p-8 text-center text-xs text-slate-400">
-                  No queued alerts yet. Click <strong>Test Alert</strong> or schedule a match, record a toss, or complete a match to generate ready-to-share WhatsApp Community messages here.
+                <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#EEF2F7] p-8 text-center text-xs text-[#64748B]">
+                  No queued alerts yet. Queue a Tea Break, Lunch Break, or Match alert on the left, or schedule/update a match to generate ready-to-share WhatsApp messages here.
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -2455,17 +2540,17 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded bg-[#2563EB]/20 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-blue-300">
-                            {log.event_type.replace("_", " ")}
+                          <span className="rounded bg-[#1D4ED8]/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#1D4ED8]">
+                            {log.event_type.replace(/_/g, " ")}
                           </span>
-                          <span className="rounded bg-[#10B981]/20 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#10B981]">
+                          <span className="rounded bg-[#059669]/20 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#059669]">
                             READY TO SHARE
                           </span>
-                          <span className="text-xs font-bold text-white">
+                          <span className="text-xs font-bold text-[#0F172A]">
                             {log.headline}
                           </span>
                         </div>
-                        <span className="font-mono text-[10px] text-slate-400">
+                        <span className="font-mono text-[10px] text-[#64748B]">
                           {new Date(log.created_at).toLocaleString("en-IN", {
                             day: "2-digit",
                             month: "short",
@@ -2475,7 +2560,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                         </span>
                       </div>
 
-                      <pre className="whitespace-pre-wrap rounded-lg border border-[#1F2937] bg-[#090D16] p-3 font-sans text-xs leading-relaxed text-slate-200">
+                      <pre className="whitespace-pre-wrap rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] p-3 font-sans text-xs leading-relaxed text-[#0F172A]">
                         {log.message_text}
                       </pre>
 
@@ -2486,7 +2571,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                           className="broadcast-btn-secondary px-2.5 py-1.5 text-xs"
                         >
                           {copiedAlertId === log.id ? (
-                            <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                            <Check className="h-3.5 w-3.5 text-[#059669]" />
                           ) : (
                             <Copy className="h-3.5 w-3.5" />
                           )}
@@ -2498,7 +2583,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                           href={`https://wa.me/?text=${encodeURIComponent(log.message_text)}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#10B981]/50 bg-[#10B981]/15 px-3 py-1.5 text-xs font-bold text-[#10B981] transition hover:bg-[#10B981] hover:text-slate-950"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#059669]/50 bg-[#059669]/15 px-3 py-1.5 text-xs font-bold text-[#059669] transition hover:bg-[#059669] hover:text-white"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                           <span>Share to WhatsApp</span>
@@ -2519,13 +2604,13 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
               onSubmit={handleSaveConfig}
               className="broadcast-card space-y-4 p-5 lg:col-span-7"
             >
-              <h2 className="border-b border-slate-800 pb-3 text-sm font-black uppercase tracking-wider text-white">
+              <h2 className="border-b border-[#E2E8F0] pb-3 text-sm font-black uppercase tracking-wider text-[#0F172A]">
                 Global Tournament Configuration
               </h2>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-400">
+                  <label className="mb-1 block text-xs font-semibold text-[#64748B]">
                     Tournament Title
                   </label>
                   <input
@@ -2535,7 +2620,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-400">
+                  <label className="mb-1 block text-xs font-semibold text-[#64748B]">
                     Season Label
                   </label>
                   <input
@@ -2548,7 +2633,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-400">
+                  <label className="mb-1 block text-xs font-semibold text-[#64748B]">
                     Max Teams Allowed
                   </label>
                   <input
@@ -2561,7 +2646,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-400">
+                  <label className="mb-1 block text-xs font-semibold text-[#64748B]">
                     Overs / Innings
                   </label>
                   <input
@@ -2574,7 +2659,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-400">
+                  <label className="mb-1 block text-xs font-semibold text-[#64748B]">
                     Default Purse (₹)
                   </label>
                   <input
@@ -2588,7 +2673,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-400">
+                <label className="mb-1 block text-xs font-semibold text-[#64748B]">
                   Official Tournament Rules
                 </label>
                 <textarea
@@ -2599,12 +2684,12 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                 />
               </div>
 
-              <label className="flex items-center gap-2.5 text-xs font-semibold text-slate-200">
+              <label className="flex items-center gap-2.5 text-xs font-semibold text-[#0F172A]">
                 <input
                   type="checkbox"
                   checked={cfgAuctionLive}
                   onChange={(e) => setCfgAuctionLive(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-sky-500"
+                  className="h-4 w-4 rounded border-[#E2E8F0] bg-[#EEF2F7] text-[#1D4ED8]"
                 />
                 <span>Live Auction Broadcast Active</span>
               </label>
@@ -2626,15 +2711,15 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                 onSubmit={handleChangeAdminPassword}
                 className="broadcast-card space-y-3.5 p-5"
               >
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-white">
-                    <Lock className="h-4 w-4 text-[#2563EB]" />
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+                  <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-[#0F172A]">
+                    <Lock className="h-4 w-4 text-[#1D4ED8]" />
                     <span>Change Admin Password</span>
                   </h2>
                   <button
                     type="button"
                     onClick={() => setShowAdminPw((v) => !v)}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#1F2937] bg-[#090D16] px-2 py-1 text-[11px] font-semibold text-slate-300 transition hover:text-white"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#EEF2F7] px-2 py-1 text-[11px] font-semibold text-[#334155] transition hover:text-[#0F172A]"
                   >
                     {showAdminPw ? (
                       <>
@@ -2650,9 +2735,9 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                   </button>
                 </div>
 
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-[#64748B]">
                   Signed in as{" "}
-                  <strong className="font-mono text-slate-200">
+                  <strong className="font-mono text-[#0F172A]">
                     {session.username}
                   </strong>
                   . Password must be at least 8 characters with uppercase,
@@ -2660,7 +2745,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                 </p>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-400">
+                  <label className="mb-1 block text-xs font-semibold text-[#64748B]">
                     Current Password
                   </label>
                   <input
@@ -2675,7 +2760,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-400">
+                  <label className="mb-1 block text-xs font-semibold text-[#64748B]">
                     New Password
                   </label>
                   <input
@@ -2691,7 +2776,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-400">
+                  <label className="mb-1 block text-xs font-semibold text-[#64748B]">
                     Confirm New Password
                   </label>
                   <input
@@ -2724,10 +2809,10 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
 
               {/* Admin 2FA Authenticator Card */}
               <div className="broadcast-card space-y-4 p-5">
-                <h2 className="border-b border-slate-800 pb-3 text-sm font-black uppercase tracking-wider text-amber-300">
+                <h2 className="border-b border-[#E2E8F0] pb-3 text-sm font-black uppercase tracking-wider text-[#EA580C]">
                   Admin TOTP 2FA Security Vault
                 </h2>
-                <p className="text-xs leading-relaxed text-slate-300">
+                <p className="text-xs leading-relaxed text-[#334155]">
                   All administrator sessions require bcryptjs password verification,
                   Cloudflare Turnstile human checks, 15-minute brute-force lockout
                   protection, and RFC 6238 TOTP Two-Factor Authentication.
@@ -2743,17 +2828,17 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                 </button>
 
                 {qrInfo && (
-                  <div className="rounded-xl border border-slate-800 bg-[#080D18] p-4 text-center">
+                  <div className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-4 text-center">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={qrInfo.qrDataUrl}
                       alt="Admin TOTP QR"
                       className="mx-auto h-44 w-44 rounded-lg bg-white p-2"
                     />
-                    <p className="mt-2 font-mono text-xs text-amber-300">
+                    <p className="mt-2 font-mono text-xs text-[#EA580C]">
                       {qrInfo.secret}
                     </p>
-                    <p className="mt-1 text-[11px] text-slate-400">
+                    <p className="mt-1 text-[11px] text-[#64748B]">
                       Scan with Google Authenticator, Authy, or 1Password
                     </p>
                   </div>

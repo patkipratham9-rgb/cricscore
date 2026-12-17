@@ -11,7 +11,7 @@ export function defaultWhatsAppConfig(): WhatsAppAlertConfig {
   return {
     id: 1,
     enabled: true,
-    community_name: "Cricscore Community",
+    community_name: "CricScore Community",
     public_live_url: "",
     notify_next_match: true,
     notify_toss_result: true,
@@ -156,16 +156,71 @@ export function formatMatchCompletedAlert(params: {
   return { headline, text: lines.join("\n") };
 }
 
+export function formatBreakAlert(params: {
+  tournamentName: string;
+  breakType: "BREAK" | "TEA_BREAK" | "LUNCH_BREAK";
+  resumeNote?: string | null;
+  nextMatch?: {
+    match: MatchRecord;
+    teamA?: TeamRecord | null;
+    teamB?: TeamRecord | null;
+  } | null;
+  config: WhatsAppAlertConfig;
+}): { headline: string; text: string } {
+  const title =
+    params.breakType === "LUNCH_BREAK"
+      ? "LUNCH BREAK"
+      : params.breakType === "TEA_BREAK"
+        ? "TEA BREAK"
+        : "MATCH BREAK";
+  const headline =
+    params.breakType === "LUNCH_BREAK"
+      ? "Lunch Break Announcement"
+      : params.breakType === "TEA_BREAK"
+        ? "Tea Break Announcement"
+        : "Break Announcement";
+  const bodyLine =
+    params.breakType === "LUNCH_BREAK"
+      ? "Play is currently paused for the scheduled Lunch Break."
+      : params.breakType === "TEA_BREAK"
+        ? "Play is currently paused for the scheduled Tea Break."
+        : "Play is currently paused for a break.";
+  const liveUrl = resolveLiveUrl(params.config);
+
+  const lines = [
+    `*${title} UPDATE*`,
+    `*${params.tournamentName}*`,
+    ``,
+    bodyLine,
+  ];
+
+  if (params.resumeNote?.trim()) {
+    lines.push(`*Resume:* ${params.resumeNote.trim()}`);
+  }
+
+  if (params.nextMatch) {
+    const nA = params.nextMatch.teamA?.name || "Team A";
+    const nB = params.nextMatch.teamB?.name || "Team B";
+    lines.push(
+      ``,
+      `*Up Next:* ${params.nextMatch.match.title}`,
+      `${nA} vs ${nB} | ${params.nextMatch.match.venue}`
+    );
+  }
+
+  lines.push(``, `Live Scoreboard: ${liveUrl}`);
+
+  return { headline, text: lines.join("\n") };
+}
+
 export function formatTestAlert(params: {
   tournamentName: string;
   config: WhatsAppAlertConfig;
 }): { headline: string; text: string } {
   const liveUrl = resolveLiveUrl(params.config);
   const lines = [
-    `*CRICSCORE COMMUNITY ALERT*`,
     `*${params.tournamentName}*`,
     ``,
-    `WhatsApp Community alerts are ready for *${params.config.community_name || "Cricscore Community"}*.`,
     `Active triggers: Next Match, Toss Result, Final Winner, and Man of the Match.`,
     ``,
     `Live Broadcast: ${liveUrl}`,

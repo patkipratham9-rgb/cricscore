@@ -269,7 +269,7 @@ export function ControllerClient({
         }));
       }
       notifyLiveUpdate("balls");
-      notify("ok", "Last ball undone & player stats rolled back.");
+      notify("ok", "Last delivery undone and player statistics rolled back.");
       void refreshController();
     } catch (err) {
       notify("err", err instanceof Error ? err.message : "Undo failed.");
@@ -329,10 +329,10 @@ export function ControllerClient({
         {/* Console Header + Assigned Match Selector */}
         <section className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#2563EB]">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#1D4ED8]">
               Official Match Scorer &amp; Lifecycle Console
             </p>
-            <h1 className="mt-1 text-2xl font-black text-white sm:text-3xl">
+            <h1 className="mt-1 text-2xl font-black text-[#0F172A] sm:text-3xl">
               Match Controller Deck
             </h1>
           </div>
@@ -366,8 +366,8 @@ export function ControllerClient({
           <div
             className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-semibold ${
               feedback.type === "ok"
-                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
-                : "border-red-500/40 bg-red-500/15 text-red-200"
+                ? "border-[#059669]/40 bg-[#059669]/10 text-[#059669]"
+                : "border-[#DC2626]/40 bg-[#DC2626]/10 text-[#DC2626]"
             }`}
           >
             {feedback.type === "ok" ? (
@@ -380,10 +380,10 @@ export function ControllerClient({
         )}
 
         {!activeMatch ? (
-          <div className="broadcast-card p-10 text-center text-sm text-slate-400">
+          <div className="broadcast-card p-10 text-center text-sm text-[#64748B]">
             No matches are currently assigned to your Controller account. Ask an
             Administrator to assign a scheduled match to{" "}
-            <strong className="text-white">{session.username}</strong>.
+            <strong className="text-[#0F172A]">{session.username}</strong>.
           </div>
         ) : (
           <>
@@ -399,9 +399,9 @@ export function ControllerClient({
             {(activeMatch.status === "UPCOMING" ||
               activeMatch.status === "TOSS") && (
               <section className="broadcast-card p-5 sm:p-6">
-                <div className="flex items-center gap-2 border-b border-slate-800 pb-3.5">
-                  <Coins className="h-5 w-5 text-amber-400" />
-                  <h2 className="text-base font-black text-white">
+                <div className="flex items-center gap-2 border-b border-[#E2E8F0] pb-3.5">
+                  <Coins className="h-5 w-5 text-[#EA580C]" />
+                  <h2 className="text-base font-black text-[#0F172A]">
                     Stage 1 · Pre-Match Coin Toss &amp; Launch
                   </h2>
                 </div>
@@ -424,7 +424,7 @@ export function ControllerClient({
 
                 <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
                   <div>
-                    <label className="mb-1.5 block text-xs font-bold uppercase text-slate-400">
+                    <label className="mb-1.5 block text-xs font-bold uppercase text-[#64748B]">
                       Toss Winning Team
                     </label>
                     <select
@@ -446,7 +446,7 @@ export function ControllerClient({
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-xs font-bold uppercase text-slate-400">
+                    <label className="mb-1.5 block text-xs font-bold uppercase text-[#64748B]">
                       Captain&apos;s Decision
                     </label>
                     <div className="grid grid-cols-2 gap-2">
@@ -457,8 +457,8 @@ export function ControllerClient({
                           onClick={() => setTossDecision(dec)}
                           className={`rounded-lg border py-2.5 text-xs font-black transition ${
                             tossDecision === dec
-                              ? "border-sky-400 bg-sky-500/20 text-sky-200"
-                              : "border-slate-700 bg-[#070C17] text-slate-400 hover:text-white"
+                              ? "border-sky-400 bg-[#1D4ED8]/10 text-[#1D4ED8]"
+                              : "border-[#E2E8F0] bg-[#EEF2F7] text-[#64748B] hover:text-[#0F172A]"
                           }`}
                         >
                           ELECT TO {dec}
@@ -480,7 +480,7 @@ export function ControllerClient({
                       type="button"
                       disabled={busy}
                       onClick={() => handleTossSubmit("LIVE")}
-                      className="broadcast-btn-primary flex-1 bg-emerald-500 hover:bg-emerald-400"
+                      className="broadcast-btn-primary flex-1 bg-[#059669] hover:bg-[#059669]"
                     >
                       <Play className="h-4 w-4" />
                       <span>Go LIVE</span>
@@ -496,10 +496,10 @@ export function ControllerClient({
               <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 {/* Scoring Keypad */}
                 <div className="broadcast-card space-y-5 p-5 lg:col-span-8">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3.5">
                     <div className="flex items-center gap-2">
-                      <Zap className="h-5 w-5 text-sky-400" />
-                      <h2 className="text-base font-black text-white">
+                      <Zap className="h-5 w-5 text-[#1D4ED8]" />
+                      <h2 className="text-base font-black text-[#0F172A]">
                         Stage 2 · Live Ball-by-Ball Scoring Engine
                       </h2>
                     </div>
@@ -517,7 +517,7 @@ export function ControllerClient({
                   {/* Active Crease & Bowler Selectors */}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div>
-                      <label className="mb-1 block text-[11px] font-bold uppercase text-sky-300">
+                      <label className="mb-1 block text-[11px] font-bold uppercase text-[#1D4ED8]">
                         Striker *
                       </label>
                       <select
@@ -543,7 +543,7 @@ export function ControllerClient({
                     </div>
 
                     <div>
-                      <label className="mb-1 block text-[11px] font-bold uppercase text-slate-400">
+                      <label className="mb-1 block text-[11px] font-bold uppercase text-[#64748B]">
                         Non-Striker
                       </label>
                       <select
@@ -569,7 +569,7 @@ export function ControllerClient({
                     </div>
 
                     <div>
-                      <label className="mb-1 block text-[11px] font-bold uppercase text-rose-300">
+                      <label className="mb-1 block text-[11px] font-bold uppercase text-[#DC2626]">
                         Current Bowler
                       </label>
                       <select
@@ -597,17 +597,17 @@ export function ControllerClient({
 
                   {/* Quick-Action Run Buttons (+0, +1, +2, +3, +4, +6) */}
                   <div>
-                    <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      Runs Off The Bat (Legal Delivery)
+                    <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                      Runs Off the Bat (Legal Delivery)
                     </p>
                     <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
                       {[
-                        { runs: 0, label: "+0", sub: "Dot", style: "border-[#1F2937] bg-[#090D16] text-slate-200 hover:border-slate-600" },
-                        { runs: 1, label: "+1", sub: "Single", style: "border-[#1F2937] bg-[#090D16] text-white hover:border-[#2563EB]" },
-                        { runs: 2, label: "+2", sub: "Two", style: "border-[#1F2937] bg-[#090D16] text-white hover:border-[#2563EB]" },
-                        { runs: 3, label: "+3", sub: "Three", style: "border-[#1F2937] bg-[#090D16] text-white hover:border-[#2563EB]" },
-                        { runs: 4, label: "+4", sub: "FOUR!", style: "border-[#10B981]/80 bg-[#10B981]/15 text-[#10B981] hover:bg-[#10B981] hover:text-slate-950" },
-                        { runs: 6, label: "+6", sub: "SIX!", style: "border-[#10B981] bg-[#10B981] text-slate-950 shadow-glow-emerald hover:bg-emerald-400" },
+                        { runs: 0, label: "+0", sub: "Dot", style: "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A] hover:border-[#E2E8F0]" },
+                        { runs: 1, label: "+1", sub: "Single", style: "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A] hover:border-[#1D4ED8]" },
+                        { runs: 2, label: "+2", sub: "Two", style: "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A] hover:border-[#1D4ED8]" },
+                        { runs: 3, label: "+3", sub: "Three", style: "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A] hover:border-[#1D4ED8]" },
+                        { runs: 4, label: "+4", sub: "FOUR!", style: "border-[#059669]/80 bg-[#059669]/15 text-[#059669] hover:bg-[#059669] hover:text-slate-950" },
+                        { runs: 6, label: "+6", sub: "SIX!", style: "border-[#059669] bg-[#059669] text-slate-950 shadow-glow-emerald hover:bg-[#059669]" },
                       ].map((btn) => (
                         <button
                           key={btn.runs}
@@ -637,7 +637,7 @@ export function ControllerClient({
                           extraRuns: 1,
                         })
                       }
-                      className="rounded-xl border border-amber-500/50 bg-amber-500/15 py-3 text-xs font-black text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-40"
+                      className="rounded-xl border border-[#EA580C]/40 bg-[#EA580C]/10 py-3 text-xs font-black text-[#EA580C] transition hover:bg-[#EA580C]/10 disabled:opacity-40"
                     >
                       WIDE (+1)
                     </button>
@@ -651,7 +651,7 @@ export function ControllerClient({
                           extraRuns: 1,
                         })
                       }
-                      className="rounded-xl border border-amber-500/50 bg-amber-500/15 py-3 text-xs font-black text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-40"
+                      className="rounded-xl border border-[#EA580C]/40 bg-[#EA580C]/10 py-3 text-xs font-black text-[#EA580C] transition hover:bg-[#EA580C]/10 disabled:opacity-40"
                     >
                       NO BALL (+1)
                     </button>
@@ -665,7 +665,7 @@ export function ControllerClient({
                           extraRuns: 1,
                         })
                       }
-                      className="rounded-xl border border-slate-700 bg-slate-800/80 py-3 text-xs font-bold text-slate-200 transition hover:bg-slate-700 disabled:opacity-40"
+                      className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] py-3 text-xs font-bold text-[#0F172A] transition hover:bg-[#EEF2F7] disabled:opacity-40"
                     >
                       BYE (+1)
                     </button>
@@ -673,7 +673,7 @@ export function ControllerClient({
                       type="button"
                       disabled={busy || activeMatch.status === "INNINGS_BREAK"}
                       onClick={() => setShowWicketPanel((v) => !v)}
-                      className="rounded-xl border border-red-500/70 bg-red-500/25 py-3 text-xs font-black text-red-200 transition hover:bg-red-500/35 disabled:opacity-40"
+                      className="rounded-xl border border-[#DC2626]/40 bg-[#DC2626]/10 py-3 text-xs font-black text-[#DC2626] transition hover:bg-[#DC2626]/10 disabled:opacity-40"
                     >
                       WICKET!
                     </button>
@@ -686,7 +686,7 @@ export function ControllerClient({
                           "Batters swapped strike."
                         )
                       }
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/80 py-3 text-xs font-bold text-slate-200 transition hover:bg-slate-700"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] py-3 text-xs font-bold text-[#0F172A] transition hover:bg-[#EEF2F7]"
                     >
                       <ArrowLeftRight className="h-3.5 w-3.5" />
                       <span>Swap</span>
@@ -695,13 +695,13 @@ export function ControllerClient({
 
                   {/* Wicket Details Confirmation Drawer */}
                   {showWicketPanel && (
-                    <div className="rounded-xl border border-red-500/50 bg-red-950/30 p-4 space-y-3">
-                      <p className="text-xs font-black uppercase tracking-wider text-red-300">
+                    <div className="rounded-xl border border-[#DC2626]/40 bg-[#DC2626]/10 p-4 space-y-3">
+                      <p className="text-xs font-black uppercase tracking-wider text-[#DC2626]">
                         Confirm Wicket Dismissal
                       </p>
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                          <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                          <label className="mb-1 block text-[11px] font-semibold text-[#334155]">
                             Dismissal Type
                           </label>
                           <select
@@ -720,7 +720,7 @@ export function ControllerClient({
                           </select>
                         </div>
                         <div>
-                          <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                          <label className="mb-1 block text-[11px] font-semibold text-[#334155]">
                             Next Incoming Batter
                           </label>
                           <select
@@ -755,7 +755,7 @@ export function ControllerClient({
                               nextBatterId: nextBatterId || null,
                             })
                           }
-                          className="broadcast-btn-danger bg-red-500 text-white hover:bg-red-400"
+                          className="broadcast-btn-danger bg-[#DC2626] text-white hover:bg-[#DC2626]"
                         >
                           Record Wicket
                         </button>
@@ -771,9 +771,9 @@ export function ControllerClient({
                   )}
 
                   {/* STAGE 3: INNINGS SWITCH & MATCH COMPLETION */}
-                  <div className="border-t border-slate-800 pt-4">
+                  <div className="border-t border-[#E2E8F0] pt-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-xs font-black uppercase tracking-wider text-slate-300">
+                      <p className="text-xs font-black uppercase tracking-wider text-[#334155]">
                         Stage 3 · Innings &amp; Match Completion
                       </p>
                       <div className="flex flex-wrap gap-2">
@@ -789,7 +789,7 @@ export function ControllerClient({
                                 }`
                               )
                             }
-                            className="broadcast-btn-secondary border-[#2563EB]/60 bg-[#2563EB]/20 text-blue-200 hover:bg-[#2563EB]/30"
+                            className="broadcast-btn-secondary border-[#1D4ED8]/60 bg-[#1D4ED8]/20 text-[#1D4ED8] hover:bg-[#1D4ED8]/30"
                           >
                             <SkipForward className="h-4 w-4" />
                             <span>Start 2nd Innings</span>
@@ -799,7 +799,7 @@ export function ControllerClient({
                           type="button"
                           disabled={busy}
                           onClick={() => setShowCompletePanel((v) => !v)}
-                          className="broadcast-btn-primary bg-emerald-500 hover:bg-emerald-400"
+                          className="broadcast-btn-primary bg-[#059669] hover:bg-[#059669]"
                         >
                           <Flag className="h-4 w-4" />
                           <span>Complete Match &amp; Sync Table</span>
@@ -808,13 +808,13 @@ export function ControllerClient({
                     </div>
 
                     {showCompletePanel && (
-                      <div className="mt-4 space-y-3 rounded-xl border border-emerald-500/40 bg-emerald-950/20 p-4">
-                        <p className="text-xs font-bold text-[#10B981]">
+                      <div className="mt-4 space-y-3 rounded-xl border border-[#059669]/40 bg-[#059669]/10 p-4">
+                        <p className="text-xs font-bold text-[#059669]">
                           Finalize Result: Commits all player match runs &amp; wickets to Career Records and syncs the Points Table &amp; NRR
                         </p>
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div>
-                            <label className="mb-1 block text-[11px] text-slate-300">
+                            <label className="mb-1 block text-[11px] text-[#334155]">
                               Winning Team
                             </label>
                             <select
@@ -835,7 +835,7 @@ export function ControllerClient({
                             </select>
                           </div>
                           <div>
-                            <label className="mb-1 block text-[11px] text-slate-300">
+                            <label className="mb-1 block text-[11px] text-[#334155]">
                               Player of the Match
                             </label>
                             <select
@@ -877,7 +877,7 @@ export function ControllerClient({
                               "Match marked COMPLETED! Points table & player records synchronized."
                             )
                           }
-                          className="broadcast-btn-primary bg-emerald-500 hover:bg-emerald-400"
+                          className="broadcast-btn-primary bg-[#059669] hover:bg-[#059669]"
                         >
                           <Trophy className="h-4 w-4" />
                           <span>Confirm Official Result</span>
@@ -889,16 +889,16 @@ export function ControllerClient({
 
                 {/* Live Ball-by-Ball Commentary Feed */}
                 <div className="broadcast-card p-5 lg:col-span-4">
-                  <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
-                    <Activity className="h-4 w-4 text-sky-400" />
-                    <h3 className="text-sm font-black uppercase tracking-wider text-white">
+                  <div className="flex items-center gap-2 border-b border-[#E2E8F0] pb-3">
+                    <Activity className="h-4 w-4 text-[#1D4ED8]" />
+                    <h3 className="text-sm font-black uppercase tracking-wider text-[#0F172A]">
                       Ball-by-Ball Feed
                     </h3>
                   </div>
 
                   <div className="mt-3 max-h-[500px] space-y-2 overflow-y-auto pr-1">
                     {activeBalls.length === 0 ? (
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-[#64748B]">
                         No deliveries recorded yet for this match.
                       </p>
                     ) : (
@@ -908,15 +908,15 @@ export function ControllerClient({
                           className="broadcast-panel px-3 py-2.5 text-xs"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="font-mono font-bold text-sky-300">
+                            <span className="font-mono font-bold text-[#1D4ED8]">
                               Inn {ball.innings_number} · {ball.over_number}.
                               {ball.ball_in_over}
                             </span>
-                            <span className="font-mono text-[11px] font-bold text-slate-300">
+                            <span className="font-mono text-[11px] font-bold text-[#334155]">
                               {ball.total_runs_after}/{ball.total_wickets_after}
                             </span>
                           </div>
-                          <p className="mt-1 leading-relaxed text-slate-300">
+                          <p className="mt-1 leading-relaxed text-[#334155]">
                             {ball.commentary}
                           </p>
                         </div>

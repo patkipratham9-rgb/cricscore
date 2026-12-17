@@ -31,17 +31,17 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
       <JsonLd data={jsonLd} />
       <nav
         aria-label="Breadcrumb"
-        className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400"
+        className="flex flex-wrap items-center gap-1.5 text-xs text-[#64748B]"
       >
         {items.map((item, idx) => {
           const isLast = idx === items.length - 1;
           return (
             <span key={`${item.label}-${idx}`} className="inline-flex items-center gap-1.5">
-              {idx > 0 && <ChevronRight className="h-3.5 w-3.5 text-slate-600" />}
+              {idx > 0 && <ChevronRight className="h-3.5 w-3.5 text-slate-400" />}
               {item.href && !isLast ? (
                 <Link
                   href={item.href}
-                  className="inline-flex items-center gap-1 font-medium text-slate-400 transition hover:text-[#2563EB]"
+                  className="inline-flex items-center gap-1 font-medium text-[#64748B] transition hover:text-[#1D4ED8]"
                 >
                   {idx === 0 && <Home className="h-3.5 w-3.5" />}
                   <span>{item.label}</span>
@@ -49,7 +49,7 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
               ) : (
                 <span
                   aria-current="page"
-                  className="font-semibold text-slate-200"
+                  className="font-semibold text-[#0F172A]"
                 >
                   {item.label}
                 </span>

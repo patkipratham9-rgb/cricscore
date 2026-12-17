@@ -1,4 +1,4 @@
-export const SITE_NAME = "Cricscore";
+export const SITE_NAME = "CricScore";
 export const SITE_TAGLINE = "Live Tournament, Broadcast Scoring & Franchise Auction";
 
 export function getSiteUrl(): string {

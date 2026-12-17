@@ -19,7 +19,7 @@ export async function GET() {
     await updateUser(user.id, { totp_secret: secret, totp_enabled: true });
   }
 
-  const uri = buildOtpAuthUri(user.username, secret, "Cricscore");
+  const uri = buildOtpAuthUri(user.username, secret, "CricScore");
   const qrDataUrl = await QRCode.toDataURL(uri, { width: 220, margin: 1 });
 
   return NextResponse.json(

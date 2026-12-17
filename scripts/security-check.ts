@@ -428,7 +428,7 @@ function verifyCoreSecurityInvariants(): void {
    MAIN RUNNER
    ========================================================================= */
 function main(): void {
-  console.log("Cricscore Security Verification Check");
+  console.log("CricScore Security Verification Check");
   console.log("------------------------------------------------------------");
 
   const scannedFiles = scanForHardcodedSecrets();

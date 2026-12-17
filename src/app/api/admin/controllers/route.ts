@@ -13,6 +13,7 @@ const createControllerSchema = z.object({
   email: z.string().email(),
   display_name: z.string().min(2).max(120),
   password: z.string().min(8).max(128),
+  designation: z.enum(["REFEREE", "CONTROLLER"]).optional(),
 });
 
 export async function GET() {
@@ -40,10 +41,22 @@ export async function POST(request: NextRequest) {
     if (pwErr) return NextResponse.json({ error: pwErr }, { status: 400 });
 
     const hash = await hashPassword(parsed.data.password);
+    const roleSuffix =
+      parsed.data.designation === "REFEREE"
+        ? "Match Referee"
+        : parsed.data.designation === "CONTROLLER"
+          ? "Match Controller"
+          : null;
+    const rawDisplay = parsed.data.display_name.trim();
+    const finalDisplayName =
+      roleSuffix && !rawDisplay.toLowerCase().includes(roleSuffix.toLowerCase())
+        ? `${rawDisplay} (${roleSuffix})`
+        : rawDisplay;
+
     const created = await createUser({
       username: parsed.data.username,
       email: parsed.data.email,
-      display_name: parsed.data.display_name,
+      display_name: finalDisplayName,
       password_hash: hash,
       role: "CONTROLLER",
     });
@@ -63,7 +76,7 @@ export async function DELETE(request: NextRequest) {
 
   const id = request.nextUrl.searchParams.get("id");
   if (!id) {
-    return NextResponse.json({ error: "Controller id is required." }, { status: 400 });
+    return NextResponse.json({ error: "Controller ID is required." }, { status: 400 });
   }
   const ok = await deleteUser(id);
   return NextResponse.json({ deleted: ok });

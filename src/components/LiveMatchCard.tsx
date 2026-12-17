@@ -334,42 +334,42 @@ export function LiveMatchCard({
 
   const statusBadgeStyle: Record<string, string> = {
     LIVE: "border-[#F97316]/80 bg-[#F97316]/20 text-[#F97316] shadow-glow-orange",
-    TOSS: "border-[#F97316]/60 bg-[#F97316]/15 text-orange-300",
-    INNINGS_BREAK: "border-[#2563EB]/60 bg-[#2563EB]/20 text-blue-300",
+    TOSS: "border-[#EA580C]/60 bg-[#EA580C]/15 text-[#EA580C]",
+    INNINGS_BREAK: "border-[#1D4ED8]/60 bg-[#1D4ED8]/20 text-[#1D4ED8]",
     COMPLETED: "border-[#10B981]/60 bg-[#10B981]/15 text-[#10B981]",
-    UPCOMING: "border-[#2563EB]/50 bg-[#2563EB]/15 text-blue-300",
-    ABANDONED: "border-[#1F2937] bg-[#090D16] text-slate-400",
+    UPCOMING: "border-[#1D4ED8]/50 bg-[#1D4ED8]/15 text-[#1D4ED8]",
+    ABANDONED: "border-[#E2E8F0] bg-[#EEF2F7] text-[#64748B]",
   };
 
   function renderBallChip(b: BallEventRecord) {
     if (b.is_wicket) {
       return {
         label: "W",
-        cls: "border-[#EF4444] bg-[#EF4444]/25 text-white font-black shadow-glow-crimson",
+        cls: "border-[#DC2626] bg-[#DC2626]/25 text-[#0F172A] font-black shadow-glow-crimson",
       };
     }
     if (b.extra_type === "WIDE") {
       return {
         label: `${b.extra_runs}Wd`,
-        cls: "border-[#2563EB]/70 bg-[#2563EB]/20 text-blue-200",
+        cls: "border-[#1D4ED8]/70 bg-[#1D4ED8]/20 text-[#1D4ED8]",
       };
     }
     if (b.extra_type === "NO_BALL") {
       return {
         label: `${b.runs_off_bat + b.extra_runs}Nb`,
-        cls: "border-[#F97316]/70 bg-[#F97316]/20 text-orange-200",
+        cls: "border-[#EA580C]/70 bg-[#EA580C]/20 text-[#EA580C]",
       };
     }
     if (b.extra_type === "BYE" || b.extra_type === "LEG_BYE") {
       return {
         label: `${b.extra_runs}${b.extra_type === "LEG_BYE" ? "Lb" : "B"}`,
-        cls: "border-[#1F2937] bg-[#090D16] text-slate-200 font-bold",
+        cls: "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A] font-bold",
       };
     }
     if (b.runs_off_bat === 6) {
       return {
         label: "6",
-        cls: "border-[#10B981] bg-[#10B981] text-slate-950 font-black shadow-glow-emerald",
+        cls: "border-[#059669] bg-[#059669] text-slate-950 font-black shadow-glow-emerald",
       };
     }
     if (b.runs_off_bat === 4) {
@@ -380,11 +380,11 @@ export function LiveMatchCard({
     }
     return {
       label: String(b.runs_off_bat + b.extra_runs),
-      cls: "border-[#1F2937] bg-[#090D16] text-slate-200",
+      cls: "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A]",
     };
   }
 
-  const effectiveAccent = teamAccentColor || "#2563EB";
+  const effectiveAccent = teamAccentColor || "#1D4ED8";
 
   return (
     <div
@@ -411,7 +411,7 @@ export function LiveMatchCard({
       />
 
       {/* Top Metadata Strip + Interactive Broadcast FX Preview Triggers */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2937] pb-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <span
             className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1 text-[11px] font-black uppercase tracking-widest ${
@@ -419,17 +419,17 @@ export function LiveMatchCard({
             }`}
           >
             {match.status === "LIVE" && (
-              <span className="h-2 w-2 animate-ping rounded-full bg-[#F97316]" />
+              <span className="h-2 w-2 animate-ping rounded-full bg-[#EA580C]" />
             )}
             {match.status.replace("_", " ")}
           </span>
-          <span className="font-display text-xs font-bold uppercase tracking-wider text-white">
+          <span className="font-display text-xs font-bold uppercase tracking-wider text-[#0F172A]">
             {match.title}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs text-slate-400">
-          <MapPin className="h-3.5 w-3.5 text-[#2563EB]" />
+        <div className="flex items-center gap-1.5 text-xs text-[#64748B]">
+          <MapPin className="h-3.5 w-3.5 text-[#1D4ED8]" />
           <span>{match.venue}</span>
         </div>
       </div>
@@ -445,24 +445,24 @@ export function LiveMatchCard({
                 name={heroTeam?.name || "Team A"}
                 shortCode={heroTeam?.short_code || "T1"}
                 logoUrl={heroTeam?.logo_url}
-                primaryColor={teamAccentColor || heroTeam?.primary_color || "#2563EB"}
+                primaryColor={teamAccentColor || heroTeam?.primary_color || "#1D4ED8"}
                 size="xl"
                 className="border-2 shadow-lg"
               />
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-lg font-bold tracking-tight text-white sm:text-xl">
+                  <h2 className="font-display text-lg font-bold tracking-tight text-[#0F172A] sm:text-xl">
                     {isCompleted && !winnerTeam
                       ? `${inn1Team?.short_code || "T1"} vs ${inn2Team?.short_code || "T2"}`
                       : heroTeam?.name || "Team A"}
                   </h2>
                   {isCompleted && winnerTeam && (
-                    <span className="rounded border border-[#10B981]/60 bg-[#10B981]/20 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#10B981]">
+                    <span className="rounded border border-[#059669]/60 bg-[#059669]/20 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#059669]">
                       WINNER
                     </span>
                   )}
                   {isCompleted && !winnerTeam && (
-                    <span className="rounded border border-[#F97316]/60 bg-[#F97316]/20 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#F97316]">
+                    <span className="rounded border border-[#EA580C]/60 bg-[#EA580C]/20 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#EA580C]">
                       TIED
                     </span>
                   )}
@@ -479,19 +479,19 @@ export function LiveMatchCard({
                     </span>
                   )}
                 </div>
-                <p className="text-xs font-medium text-slate-400">
+                <p className="text-xs font-medium text-[#64748B]">
                   {isCompleted ? (
                     winnerTeam ? (
                       <>
                         Final Result · Defeated{" "}
-                        <span className="font-bold text-slate-200">
+                        <span className="font-bold text-[#0F172A]">
                           {heroOpponent?.name || "Opponent"}
                         </span>
                       </>
                     ) : (
                       <>
                         Final Result ·{" "}
-                        <span className="font-bold text-slate-200">
+                        <span className="font-bold text-[#0F172A]">
                           {inn1Team?.name} vs {inn2Team?.name}
                         </span>
                       </>
@@ -499,14 +499,14 @@ export function LiveMatchCard({
                   ) : isUpcoming ? (
                     <>
                       Scheduled vs{" "}
-                      <span className="font-bold text-slate-200">
+                      <span className="font-bold text-[#0F172A]">
                         {heroOpponent?.name || "Team B"}
                       </span>
                     </>
                   ) : (
                     <>
                       Innings {match.current_innings} · Batting vs{" "}
-                      <span className="font-bold text-slate-200">
+                      <span className="font-bold text-[#0F172A]">
                         {bowlingTeam?.name || "Team B"}
                       </span>
                     </>
@@ -517,20 +517,20 @@ export function LiveMatchCard({
 
             {/* Big Score */}
             <div
-              className="rounded-xl border bg-[#090D16] px-4 py-2.5 text-left sm:text-right"
+              className="rounded-xl border bg-[#EEF2F7] px-4 py-2.5 text-left sm:text-right"
               style={{
-                borderColor: teamAccentColor ? `${teamAccentColor}80` : "#1F2937",
+                borderColor: teamAccentColor ? `${teamAccentColor}55` : "#E2E8F0",
               }}
             >
-              <div className="font-mono text-3xl font-extrabold tracking-tight text-white tabular-nums sm:text-4xl">
+              <div className="font-mono text-3xl font-extrabold tracking-tight text-[#0F172A] tabular-nums sm:text-4xl">
                 {heroRuns}/{heroWickets}
               </div>
-              <div className="mt-0.5 flex items-center gap-2 text-xs font-semibold text-slate-400 sm:justify-end">
-                <span className="font-mono text-[#2563EB] tabular-nums">
+              <div className="mt-0.5 flex items-center gap-2 text-xs font-semibold text-[#64748B] sm:justify-end">
+                <span className="font-mono text-[#1D4ED8] tabular-nums">
                   ({formatOvers(heroBalls)} / {match.overs_limit} ov)
                 </span>
                 <span>·</span>
-                <span className="font-mono text-[#10B981] tabular-nums">
+                <span className="font-mono text-[#059669] tabular-nums">
                   {isCompleted ? `RR ${heroRunRate}` : `CRR ${crr}`}
                 </span>
               </div>
@@ -540,30 +540,30 @@ export function LiveMatchCard({
           {/* 1st Innings Summary / Target Banner */}
           <div className="mt-4 flex flex-wrap items-center gap-2.5">
             {tossWinner && match.toss_decision && (
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#1F2937] bg-[#090D16] px-3 py-1.5 text-xs text-slate-300">
-                <Sparkles className="h-3.5 w-3.5 text-[#F97316]" />
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] px-3 py-1.5 text-xs text-[#334155]">
+                <Sparkles className="h-3.5 w-3.5 text-[#EA580C]" />
                 Toss:{" "}
-                <strong className="text-white">{tossWinner.short_code}</strong> won
+                <strong className="text-[#0F172A]">{tossWinner.short_code}</strong> won
                 &amp; elected to{" "}
-                <strong className="text-[#2563EB]">{match.toss_decision}</strong>
+                <strong className="text-[#1D4ED8]">{match.toss_decision}</strong>
               </span>
             )}
             {match.status !== "COMPLETED" &&
               match.current_innings === 2 &&
               match.target_runs && (
-              <span className="inline-flex items-center gap-2 rounded-lg border border-[#F97316]/50 bg-[#F97316]/15 px-3 py-1.5 text-xs font-semibold text-orange-100">
+              <span className="inline-flex items-center gap-2 rounded-lg border border-[#EA580C]/50 bg-[#EA580C]/15 px-3 py-1.5 text-xs font-semibold text-[#EA580C]">
                 Target:{" "}
-                <strong className="font-mono text-[#F97316]">
+                <strong className="font-mono text-[#EA580C]">
                   {match.target_runs}
                 </strong>
                 <span>·</span>
                 <span>
                   Need{" "}
-                  <strong className="font-mono text-white">
+                  <strong className="font-mono text-[#0F172A]">
                     {Math.max(0, match.target_runs - match.innings2_runs)}
                   </strong>{" "}
                   off{" "}
-                  <strong className="font-mono text-white">
+                  <strong className="font-mono text-[#0F172A]">
                     {Math.max(0, match.overs_limit * 6 - match.innings2_balls)}
                   </strong>{" "}
                   balls
@@ -571,21 +571,21 @@ export function LiveMatchCard({
                 {rrr && (
                   <>
                     <span>·</span>
-                    <span className="font-mono text-[#10B981]">RRR {rrr}</span>
+                    <span className="font-mono text-[#059669]">RRR {rrr}</span>
                   </>
                 )}
               </span>
             )}
             {match.status === "COMPLETED" && match.result_summary && (
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#10B981]/50 bg-[#10B981]/15 px-3 py-1.5 text-xs font-bold text-emerald-200">
-                <Trophy className="h-3.5 w-3.5 text-[#10B981]" />
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#059669]/50 bg-[#059669]/15 px-3 py-1.5 text-xs font-bold text-[#059669]">
+                <Trophy className="h-3.5 w-3.5 text-[#059669]" />
                 {match.result_summary}
               </span>
             )}
             {match.status === "COMPLETED" && playerOfMatch && (
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#2563EB]/50 bg-[#2563EB]/15 px-3 py-1.5 text-xs font-semibold text-blue-200">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#1D4ED8]/50 bg-[#1D4ED8]/15 px-3 py-1.5 text-xs font-semibold text-[#1D4ED8]">
                 Player of the Match:{" "}
-                <strong className="text-white">{playerOfMatch.name}</strong>
+                <strong className="text-[#0F172A]">{playerOfMatch.name}</strong>
               </span>
             )}
           </div>
@@ -595,32 +595,32 @@ export function LiveMatchCard({
         {match.status === "COMPLETED" ? (
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:col-span-5">
             <div className="broadcast-panel p-3.5">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-[#2563EB]">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#1D4ED8]">
                 1st Innings
               </p>
-              <p className="mt-1.5 truncate text-xs font-bold text-white">
+              <p className="mt-1.5 truncate text-xs font-bold text-[#0F172A]">
                 {inn1Team?.name || "Team 1"}
               </p>
-              <p className="mt-1 font-mono text-lg font-black text-white tabular-nums">
+              <p className="mt-1 font-mono text-lg font-black text-[#0F172A] tabular-nums">
                 {match.innings1_runs}/{match.innings1_wickets}
               </p>
-              <p className="font-mono text-[11px] text-[#10B981] tabular-nums">
+              <p className="font-mono text-[11px] text-[#059669] tabular-nums">
                 {formatOvers(match.innings1_balls)} ov · RR{" "}
                 {calculateRunRate(match.innings1_runs, match.innings1_balls)}
               </p>
             </div>
 
             <div className="broadcast-panel p-3.5">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-[#F97316]">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#EA580C]">
                 2nd Innings
               </p>
-              <p className="mt-1.5 truncate text-xs font-bold text-white">
+              <p className="mt-1.5 truncate text-xs font-bold text-[#0F172A]">
                 {inn2Team?.name || "Team 2"}
               </p>
-              <p className="mt-1 font-mono text-lg font-black text-white tabular-nums">
+              <p className="mt-1 font-mono text-lg font-black text-[#0F172A] tabular-nums">
                 {match.innings2_runs}/{match.innings2_wickets}
               </p>
-              <p className="font-mono text-[11px] text-[#10B981] tabular-nums">
+              <p className="font-mono text-[11px] text-[#059669] tabular-nums">
                 {formatOvers(match.innings2_balls)} ov · RR{" "}
                 {calculateRunRate(match.innings2_runs, match.innings2_balls)}
               </p>
@@ -629,26 +629,26 @@ export function LiveMatchCard({
         ) : (
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:col-span-5">
             <div className="broadcast-panel p-3.5">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-[#2563EB]">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#1D4ED8]">
                 At the Crease (Inn {match.current_innings})
               </p>
               <div className="mt-2 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-white">
+                  <span className="font-bold text-[#0F172A]">
                     {striker ? `${striker.name} *` : "Awaiting Striker"}
                   </span>
                   {striker && (
-                    <span className="font-mono font-bold text-[#10B981] tabular-nums">
+                    <span className="font-mono font-bold text-[#059669] tabular-nums">
                       {strikerStat?.runs ?? 0} ({strikerStat?.balls ?? 0})
                     </span>
                   )}
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-300">
+                  <span className="font-medium text-[#334155]">
                     {nonStriker ? nonStriker.name : "Awaiting Non-Striker"}
                   </span>
                   {nonStriker && (
-                    <span className="font-mono text-slate-400 tabular-nums">
+                    <span className="font-mono text-[#64748B] tabular-nums">
                       {nonStrikerStat?.runs ?? 0} ({nonStrikerStat?.balls ?? 0})
                     </span>
                   )}
@@ -657,23 +657,23 @@ export function LiveMatchCard({
             </div>
 
             <div className="broadcast-panel p-3.5">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-[#EF4444]">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#DC2626]">
                 Current Bowler (Inn {match.current_innings})
               </p>
               <div className="mt-2">
-                <p className="text-xs font-bold text-white">
+                <p className="text-xs font-bold text-[#0F172A]">
                   {bowler ? bowler.name : "Awaiting Bowler"}
                 </p>
                 {bowler && (
-                  <p className="mt-1 font-mono text-xs text-slate-200 tabular-nums">
+                  <p className="mt-1 font-mono text-xs text-[#0F172A] tabular-nums">
                     {formatOvers(bowlerStat?.legalBalls ?? 0)} ov ·{" "}
-                    <span className="text-[#EF4444]">
+                    <span className="text-[#DC2626]">
                       {bowlerStat?.wickets ?? 0}W
                     </span>{" "}
                     · {bowlerStat?.runsConceded ?? 0}R
                   </p>
                 )}
-                <p className="mt-1 text-[11px] text-slate-400">
+                <p className="mt-1 text-[11px] text-[#64748B]">
                   {bowlingTeam?.name} Attack
                 </p>
               </div>
@@ -684,10 +684,10 @@ export function LiveMatchCard({
 
       {/* Ball-by-Ball Recent Timeline (Current Innings Only) */}
       {!compact && (
-        <div className="mt-5 border-t border-[#1F2937] pt-4">
+        <div className="mt-5 border-t border-[#E2E8F0] pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
-              <Activity className="h-3.5 w-3.5 text-[#2563EB]" />
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#64748B]">
+              <Activity className="h-3.5 w-3.5 text-[#1D4ED8]" />
               <span>
                 {isCompleted
                   ? `Final Deliveries (Inn ${match.current_innings})`
@@ -696,7 +696,7 @@ export function LiveMatchCard({
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {currentInningsBalls.length === 0 ? (
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-[#64748B]">
                   Awaiting first ball of Innings {match.current_innings}
                 </span>
               ) : (
@@ -740,34 +740,34 @@ export function LiveMatchCard({
               <div
                 className={`mt-2.5 flex flex-col gap-2 rounded-lg border px-3.5 py-2.5 text-xs ${
                   lastBall.is_wicket
-                    ? "border-[#EF4444]/60 bg-[#EF4444]/10"
+                    ? "border-[#DC2626]/60 bg-[#DC2626]/10"
                     : isScored
-                      ? "border-[#10B981]/50 bg-[#10B981]/10"
+                      ? "border-[#059669]/50 bg-[#059669]/10"
                       : isExtra
-                        ? "border-[#F97316]/50 bg-[#F97316]/10"
-                        : "border-[#1F2937] bg-[#090D16]"
+                        ? "border-[#EA580C]/50 bg-[#EA580C]/10"
+                        : "border-[#E2E8F0] bg-[#EEF2F7]"
                 }`}
               >
                 <div className="flex flex-wrap items-center gap-2">
                   {lastBall.is_wicket ? (
                     <>
-                      <span className="rounded bg-[#EF4444] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-white">
+                      <span className="rounded bg-[#DC2626] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-white">
                         WICKET · {(lastBall.wicket_type || "OUT").replace("_", " ")}
                       </span>
-                      <span className="font-display text-sm font-black text-white">
+                      <span className="font-display text-sm font-black text-[#0F172A]">
                         {lastBatter?.name || "Batter"}
                       </span>
                       {lastBatterStat && (
-                        <span className="font-mono text-xs font-bold text-red-200 tabular-nums">
+                        <span className="font-mono text-xs font-bold text-[#DC2626] tabular-nums">
                           {lastBatterStat.runs} ({lastBatterStat.balls})
                         </span>
                       )}
                       {lastBowler && (
-                        <span className="rounded border border-[#1F2937] bg-[#090D16]/85 px-2 py-0.5 text-[11px] font-semibold text-slate-200">
+                        <span className="rounded border border-[#E2E8F0] bg-[#EEF2F7] px-2 py-0.5 text-[11px] font-semibold text-[#0F172A]">
                           {lastBall.wicket_type === "RUN_OUT" ? "Bowler:" : "Wicket by:"}{" "}
-                          <strong className="text-white">{lastBowler.name}</strong>
+                          <strong className="text-[#0F172A]">{lastBowler.name}</strong>
                           {lastBowlerStat && (
-                            <span className="ml-1.5 font-mono text-[#EF4444] tabular-nums">
+                            <span className="ml-1.5 font-mono text-[#DC2626] tabular-nums">
                               {lastBowlerStat.wickets}/{lastBowlerStat.runsConceded}
                             </span>
                           )}
@@ -776,53 +776,53 @@ export function LiveMatchCard({
                     </>
                   ) : isScored ? (
                     <>
-                      <span className="rounded bg-[#10B981] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-slate-950">
+                      <span className="rounded bg-[#059669] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-slate-950">
                         +{lastBall.runs_off_bat} RUN
                         {lastBall.runs_off_bat > 1 ? "S" : ""}
                       </span>
-                      <span className="font-display text-sm font-black text-white">
+                      <span className="font-display text-sm font-black text-[#0F172A]">
                         {lastBatter?.name || "Batter"}
                       </span>
                       {lastBatterStat && (
-                        <span className="font-mono text-xs font-bold text-[#10B981] tabular-nums">
+                        <span className="font-mono text-xs font-bold text-[#059669] tabular-nums">
                           {lastBatterStat.runs} ({lastBatterStat.balls})
                         </span>
                       )}
                       {lastBowler && (
-                        <span className="text-[11px] text-slate-300">
-                          off <strong className="text-white">{lastBowler.name}</strong>
+                        <span className="text-[11px] text-[#334155]">
+                          off <strong className="text-[#0F172A]">{lastBowler.name}</strong>
                         </span>
                       )}
                     </>
                   ) : isExtra ? (
                     <>
-                      <span className="rounded bg-[#F97316] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-slate-950">
+                      <span className="rounded bg-[#EA580C] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-slate-950">
                         {lastBall.extra_type.replace("_", " ")} +{lastBall.extra_runs}
                       </span>
                       {lastBowler && (
-                        <span className="text-xs text-slate-200">
-                          Bowler: <strong className="text-white">{lastBowler.name}</strong>
+                        <span className="text-xs text-[#0F172A]">
+                          Bowler: <strong className="text-[#0F172A]">{lastBowler.name}</strong>
                         </span>
                       )}
                       {lastBatter && (
-                        <span className="text-xs text-slate-300">
-                          · Batter: <strong className="text-white">{lastBatter.name}</strong>
+                        <span className="text-xs text-[#334155]">
+                          · Batter: <strong className="text-[#0F172A]">{lastBatter.name}</strong>
                         </span>
                       )}
                     </>
                   ) : (
                     <>
-                      <span className="rounded border border-[#1F2937] bg-[#111827] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-slate-300">
+                      <span className="rounded border border-[#E2E8F0] bg-[#FFFFFF] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#334155]">
                         DOT BALL
                       </span>
                       {lastBatter && (
-                        <span className="font-display text-xs font-bold text-white">
+                        <span className="font-display text-xs font-bold text-[#0F172A]">
                           {lastBatter.name}
                         </span>
                       )}
                       {lastBowler && (
-                        <span className="text-[11px] text-slate-400">
-                          vs <strong className="text-slate-200">{lastBowler.name}</strong>
+                        <span className="text-[11px] text-[#64748B]">
+                          vs <strong className="text-[#0F172A]">{lastBowler.name}</strong>
                         </span>
                       )}
                     </>
@@ -830,8 +830,8 @@ export function LiveMatchCard({
                 </div>
 
                 {lastBall.commentary && (
-                  <p className="text-xs text-slate-300">
-                    <span className="mr-2 font-mono font-bold text-[#F97316]">
+                  <p className="text-xs text-[#334155]">
+                    <span className="mr-2 font-mono font-bold text-[#EA580C]">
                       LAST BALL:
                     </span>
                     {lastBall.commentary}
@@ -845,8 +845,8 @@ export function LiveMatchCard({
 
       {/* Expandable Live Match Details Trigger */}
       {!compact && (
-        <div className="mt-4 flex items-center justify-between border-t border-[#1F2937] pt-3.5">
-          <p className="hidden text-xs text-slate-400 sm:block">
+        <div className="mt-4 flex items-center justify-between border-t border-[#E2E8F0] pt-3.5">
+          <p className="hidden text-xs text-[#64748B] sm:block">
             Inspect full batting &amp; bowling scoreboard, both team rosters, and live Run vs Over graphs
           </p>
           <button
@@ -854,16 +854,16 @@ export function LiveMatchCard({
             onClick={() => setDetailsOpen((prev) => !prev)}
             className="broadcast-btn-secondary w-full py-2 text-xs sm:w-auto"
           >
-            <BarChart3 className="h-3.5 w-3.5 text-[#2563EB]" />
+            <BarChart3 className="h-3.5 w-3.5 text-[#1D4ED8]" />
             <span>
               {detailsOpen
                 ? "Hide Match Details"
                 : "View Match Details (Scoreboard · Teams · Run/Over Graph)"}
             </span>
             {detailsOpen ? (
-              <ChevronUp className="h-4 w-4 text-[#2563EB]" />
+              <ChevronUp className="h-4 w-4 text-[#1D4ED8]" />
             ) : (
-              <ChevronDown className="h-4 w-4 text-[#2563EB]" />
+              <ChevronDown className="h-4 w-4 text-[#1D4ED8]" />
             )}
           </button>
         </div>

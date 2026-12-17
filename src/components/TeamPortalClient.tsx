@@ -173,7 +173,7 @@ export function TeamPortalClient({
         }),
       });
       const out = await res.json();
-      if (!res.ok) throw new Error(out.error || "Save failed");
+      if (!res.ok) throw new Error(out.error || "Failed to save team profile.");
       showToast("ok", "Team Principal & support staff updated.");
       await syncPortal();
     } catch (err) {
@@ -495,7 +495,7 @@ export function TeamPortalClient({
   </table>
 
   <div class="footer">
-    <span>Cricscore Official Tournament Records</span>
+    <span>CricScore Official Tournament Records</span>
     <span>Team Principal Signature: ____________________________</span>
   </div>
 </body>
@@ -554,18 +554,18 @@ export function TeamPortalClient({
           ]}
         />
 
-        {/* Franchise Banner (Dynamically themed with team's primary_color) */}
+        {/* Franchise Banner (Soft Daylight Stadium tint using team's custom primary_color) */}
         <section
           className="broadcast-card relative overflow-hidden p-5 sm:p-6"
           style={{
-            borderColor: `${data.team.primary_color}70`,
-            backgroundImage: `radial-gradient(ellipse 65% 85% at 0% 0%, ${data.team.primary_color}26, transparent 65%)`,
+            borderColor: `${data.team.primary_color}45`,
+            backgroundImage: `linear-gradient(135deg, ${data.team.primary_color}1A 0%, ${data.team.primary_color}0A 45%, #FFFFFF 100%)`,
           }}
         >
           <div
             className="pointer-events-none absolute inset-x-0 top-0 h-1.5"
             style={{
-              background: `linear-gradient(90deg, ${data.team.primary_color} 0%, ${data.team.primary_color}AA 55%, transparent 100%)`,
+              background: `linear-gradient(90deg, ${data.team.primary_color} 0%, ${data.team.primary_color}99 55%, transparent 100%)`,
             }}
           />
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -585,28 +585,28 @@ export function TeamPortalClient({
                 >
                   Franchise Operations Portal
                 </p>
-                <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">
+                <h1 className="font-display text-2xl font-bold text-[#0F172A] sm:text-3xl">
                   {data.team.name}
                 </h1>
-                <p className="text-xs italic text-slate-400">
+                <p className="text-xs italic text-[#64748B]">
                   “{data.team.motto || "Compete with Honor"}”
                 </p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
+                <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-[#334155]">
                   {data.team.principal_email && (
                     <a
                       href={`mailto:${data.team.principal_email}`}
-                      className="inline-flex items-center gap-1 transition hover:text-[#2563EB]"
+                      className="inline-flex items-center gap-1 transition hover:text-[#1D4ED8]"
                     >
-                      <Mail className="h-3 w-3 text-[#2563EB]" />
+                      <Mail className="h-3 w-3 text-[#1D4ED8]" />
                       <span>{data.team.principal_email}</span>
                     </a>
                   )}
                   {data.team.principal_phone && (
                     <a
                       href={`tel:${data.team.principal_phone.replace(/\s+/g, "")}`}
-                      className="inline-flex items-center gap-1 transition hover:text-[#10B981]"
+                      className="inline-flex items-center gap-1 transition hover:text-[#059669]"
                     >
-                      <Phone className="h-3 w-3 text-[#10B981]" />
+                      <Phone className="h-3 w-3 text-[#059669]" />
                       <span>{data.team.principal_phone}</span>
                     </a>
                   )}
@@ -631,15 +631,15 @@ export function TeamPortalClient({
                   ))}
                 </select>
               )}
-              <div className="rounded-xl border border-[#10B981]/45 bg-[#090D16] px-4 py-2.5 text-right">
-                <p className="flex items-center justify-end gap-1 text-[10px] font-bold uppercase text-slate-400">
-                  <Wallet className="h-3 w-3 text-[#10B981]" />
+              <div className="rounded-xl border border-[#059669]/45 bg-[#EEF2F7] px-4 py-2.5 text-right">
+                <p className="flex items-center justify-end gap-1 text-[10px] font-bold uppercase text-[#64748B]">
+                  <Wallet className="h-3 w-3 text-[#059669]" />
                   Remaining Purse
                 </p>
-                <p className="font-mono text-lg font-extrabold text-[#10B981] tabular-nums">
+                <p className="font-mono text-lg font-extrabold text-[#059669] tabular-nums">
                   {formatCurrencyINR(data.team.purse_remaining)}
                 </p>
-                <p className="text-[10px] text-slate-500">
+                <p className="text-[10px] text-[#64748B]">
                   Spent {formatCurrencyINR(purseSpent)} of{" "}
                   {formatCurrencyINR(data.team.purse_limit)}
                 </p>
@@ -648,128 +648,220 @@ export function TeamPortalClient({
           </div>
         </section>
 
-        {/* LIVE AUCTION MINI-TICKER & POST-AUCTION SQUAD DOWNLOAD */}
+        {/* LIVE AUCTION SPOTLIGHT & POST-AUCTION SQUAD DOWNLOAD */}
         {data.auctionTicker && (
           <section
-            className={`broadcast-card flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 ${
-              auctionCompleted ? "border-[#10B981]/50" : ""
+            className={`broadcast-card space-y-4 px-5 py-4 ${
+              auctionCompleted
+                ? "border-[#059669]/50"
+                : data.auctionTicker.activePlayer
+                  ? "border-[#EA580C]/40"
+                  : ""
             }`}
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <span
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-black uppercase tracking-wider ${
-                  data.auctionTicker.activePlayer
-                    ? "border-[#F97316]/70 bg-[#F97316]/15 text-[#F97316]"
+            {/* Top Status & Team Purse Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3 min-w-0">
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-black uppercase tracking-wider ${
+                    data.auctionTicker.activePlayer
+                      ? "border-[#EA580C]/70 bg-[#EA580C]/15 text-[#EA580C]"
+                      : auctionCompleted
+                        ? "border-[#059669]/70 bg-[#059669]/15 text-[#059669]"
+                        : "border-[#E2E8F0] bg-[#EEF2F7] text-[#64748B]"
+                  }`}
+                >
+                  {auctionCompleted ? (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <Gavel className="h-3.5 w-3.5" />
+                  )}
+                  {data.auctionTicker.activePlayer
+                    ? "AUCTION LIVE"
                     : auctionCompleted
-                      ? "border-[#10B981]/70 bg-[#10B981]/15 text-[#10B981]"
-                      : "border-[#1F2937] bg-[#090D16] text-slate-400"
-                }`}
-              >
-                {auctionCompleted ? (
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                ) : (
-                  <Gavel className="h-3.5 w-3.5" />
-                )}
-                {data.auctionTicker.activePlayer
-                  ? "AUCTION LIVE"
-                  : auctionCompleted
-                    ? "AUCTION COMPLETED"
-                    : "AUCTION IN PROGRESS"}
-              </span>
+                      ? "AUCTION COMPLETED"
+                      : "AUCTION IN PROGRESS"}
+                </span>
 
-              {data.auctionTicker.activePlayer ? (
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <PlayerAvatar
-                    name={data.auctionTicker.activePlayer.name}
-                    photoUrl={data.auctionTicker.activePlayer.photo_url}
-                    size="sm"
-                    accentColor="#F97316"
-                  />
-                  <div className="min-w-0 text-xs">
-                    <p className="truncate font-bold text-white">
-                      On Block: {data.auctionTicker.activePlayer.name}{" "}
-                      <span className="font-normal text-slate-400">
-                        ({data.auctionTicker.activePlayer.role.replace("_", " ")})
-                      </span>
-                    </p>
-                    <p className="font-mono text-[11px] text-[#F97316] tabular-nums">
-                      Current Bid:{" "}
-                      <strong>
-                        {formatCurrencyINR(
-                          data.auctionTicker.highestBidAmount ??
-                            data.auctionTicker.activePlayer.base_price
+                {data.auctionTicker.activePlayer ? (
+                  <span className="text-xs font-semibold text-[#64748B]">
+                    Player currently on the live auction block
+                  </span>
+                ) : auctionCompleted ? (
+                  <p className="text-xs text-[#059669]">
+                    Auction has concluded. Your official acquired player list ({data.squad.length}{" "}
+                    {data.squad.length === 1 ? "player" : "players"}) is ready to download.
+                  </p>
+                ) : (
+                  <p className="text-xs text-[#64748B]">
+                    {data.auctionTicker.remainingPoolCount > 0
+                      ? `${data.auctionTicker.remainingPoolCount} approved ${
+                          data.auctionTicker.remainingPoolCount === 1 ? "player" : "players"
+                        } remaining in the auction pool. Player list download unlocks once the auction ends.`
+                      : "Auction is currently open. Player list download unlocks once the auction is concluded."}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                <span className="rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] px-3 py-1.5">
+                  Purse Left:{" "}
+                  <strong className="font-mono text-[#059669] tabular-nums">
+                    {formatCurrencyINR(data.team.purse_remaining)}
+                  </strong>
+                </span>
+                <span className="rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] px-3 py-1.5">
+                  Squad:{" "}
+                  <strong className="font-mono text-[#0F172A] tabular-nums">
+                    {data.squad.length}/{data.team.max_squad_size || 15}
+                  </strong>
+                </span>
+
+                {auctionCompleted ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={!canDownloadSquad || downloadingCsv}
+                      onClick={() => void handleDownloadCsv()}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#059669]/60 bg-[#059669] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>{downloadingCsv ? "Exporting..." : "Download CSV"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canDownloadSquad}
+                      onClick={handlePrintSquadPdf}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#1D4ED8]/60 bg-[#1D4ED8]/15 px-3 py-1.5 text-xs font-bold text-[#1D4ED8] transition hover:bg-[#1D4ED8]/25 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                      <span>Print / Save PDF</span>
+                    </button>
+                  </>
+                ) : (
+                  <span
+                    title="Player list downloads unlock automatically after the auction concludes"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] px-3 py-1.5 text-[11px] font-semibold text-[#64748B]"
+                  >
+                    <Lock className="h-3 w-3 text-[#64748B]" />
+                    <span>Export Unlocks After Auction</span>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Active Player Full Details Panel */}
+            {data.auctionTicker.activePlayer && (() => {
+              const ap = data.auctionTicker.activePlayer;
+              return (
+                <div className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-4">
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start min-w-0 flex-1">
+                      <PlayerAvatar
+                        name={ap.name}
+                        photoUrl={ap.photo_url}
+                        size="lg"
+                        accentColor="#EA580C"
+                      />
+                      <div className="min-w-0 flex-1 space-y-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="font-display text-lg font-extrabold text-[#0F172A] sm:text-xl">
+                            {ap.name}
+                          </h2>
+                          <span className="rounded-md border border-[#1D4ED8]/30 bg-[#1D4ED8]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1D4ED8]">
+                            {ap.role.replace("_", " ")}
+                          </span>
+                          {ap.jersey_number !== null && (
+                            <span className="rounded-md border border-[#CBD5E1] bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-[#334155]">
+                              #{ap.jersey_number}
+                            </span>
+                          )}
+                          {ap.age !== null && (
+                            <span className="text-xs font-medium text-[#64748B]">
+                              Age {ap.age}
+                            </span>
+                          )}
+                          {ap.nationality && (
+                            <span className="text-xs font-medium text-[#64748B]">
+                              · {ap.nationality}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          <div className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                              Batting Style
+                            </p>
+                            <p className="mt-0.5 text-xs font-semibold text-[#0F172A]">
+                              {ap.batting_style || "Not specified"}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                              Bowling Style
+                            </p>
+                            <p className="mt-0.5 text-xs font-semibold text-[#0F172A]">
+                              {ap.bowling_style || "None"}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                              Base Price
+                            </p>
+                            <p className="mt-0.5 font-mono text-xs font-bold text-[#0F172A] tabular-nums">
+                              {formatCurrencyINR(ap.base_price)}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                              Career Record
+                            </p>
+                            <p className="mt-0.5 font-mono text-xs font-bold text-[#0F172A] tabular-nums">
+                              {ap.runs_scored}R · {ap.wickets_taken}W
+                              {ap.highest_score > 0 ? ` · HS ${ap.highest_score}` : ""}
+                            </p>
+                          </div>
+                        </div>
+
+                        {ap.stats_summary && (
+                          <p className="text-xs leading-relaxed text-[#334155]">
+                            {ap.stats_summary}
+                          </p>
                         )}
-                      </strong>
-                      {data.auctionTicker.leadingTeamName && (
-                        <span className="ml-2 text-slate-300">
-                          Leading: {data.auctionTicker.leadingTeamName} (
-                          {data.auctionTicker.leadingTeamCode})
-                        </span>
-                      )}
-                    </p>
+                      </div>
+                    </div>
+
+                    {/* Live Current Bid Summary Box */}
+                    <div className="shrink-0 rounded-xl border border-[#EA580C]/45 bg-white px-5 py-3.5 text-left lg:min-w-[220px] lg:text-right">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-[#EA580C]">
+                        {data.auctionTicker.highestBidAmount
+                          ? "Current Highest Bid"
+                          : "Opening Base Price"}
+                      </p>
+                      <p className="mt-1 whitespace-nowrap font-mono text-2xl font-extrabold text-[#0F172A] tabular-nums sm:text-3xl">
+                        {formatCurrencyINR(
+                          data.auctionTicker.highestBidAmount ?? ap.base_price
+                        )}
+                      </p>
+                      <p className="mt-1 text-xs font-bold text-[#334155]">
+                        {data.auctionTicker.leadingTeamName ? (
+                          <>
+                            Leading:{" "}
+                            <span className="text-[#EA580C]">
+                              {data.auctionTicker.leadingTeamName} (
+                              {data.auctionTicker.leadingTeamCode})
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-[#64748B]">Awaiting Opening Bid</span>
+                        )}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              ) : auctionCompleted ? (
-                <p className="text-xs text-emerald-200">
-                  Auction has concluded. Your official acquired player list ({data.squad.length}{" "}
-                  {data.squad.length === 1 ? "player" : "players"}) is ready to download.
-                </p>
-              ) : (
-                <p className="text-xs text-slate-400">
-                  {data.auctionTicker.remainingPoolCount > 0
-                    ? `${data.auctionTicker.remainingPoolCount} approved ${
-                        data.auctionTicker.remainingPoolCount === 1 ? "player" : "players"
-                      } remaining in the auction pool. Player list download unlocks once the auction ends.`
-                    : "Auction is currently open. Player list download unlocks once the auction is concluded."}
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 text-xs">
-              <span className="rounded-lg border border-[#1F2937] bg-[#090D16] px-3 py-1.5">
-                Purse Left:{" "}
-                <strong className="font-mono text-[#10B981] tabular-nums">
-                  {formatCurrencyINR(data.team.purse_remaining)}
-                </strong>
-              </span>
-              <span className="rounded-lg border border-[#1F2937] bg-[#090D16] px-3 py-1.5">
-                Squad:{" "}
-                <strong className="font-mono text-white tabular-nums">
-                  {data.squad.length}/{data.team.max_squad_size || 15}
-                </strong>
-              </span>
-
-              {auctionCompleted ? (
-                <>
-                  <button
-                    type="button"
-                    disabled={!canDownloadSquad || downloadingCsv}
-                    onClick={() => void handleDownloadCsv()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#10B981]/60 bg-[#10B981] px-3 py-1.5 text-xs font-bold text-[#090D16] transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    <span>{downloadingCsv ? "Exporting..." : "Download CSV"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!canDownloadSquad}
-                    onClick={handlePrintSquadPdf}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#2563EB]/60 bg-[#2563EB]/20 px-3 py-1.5 text-xs font-bold text-blue-200 transition hover:bg-[#2563EB]/30 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <FileText className="h-3.5 w-3.5" />
-                    <span>Print / Save PDF</span>
-                  </button>
-                </>
-              ) : (
-                <span
-                  title="Player list downloads unlock automatically after the auction concludes"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#1F2937] bg-[#090D16] px-3 py-1.5 text-[11px] font-semibold text-slate-400"
-                >
-                  <Lock className="h-3 w-3 text-slate-500" />
-                  <span>Export Unlocks After Auction</span>
-                </span>
-              )}
-            </div>
+              );
+            })()}
           </section>
         )}
 
@@ -777,14 +869,14 @@ export function TeamPortalClient({
           <div
             className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold ${
               toast.type === "ok"
-                ? "border-[#10B981]/50 bg-[#10B981]/15 text-emerald-200"
-                : "border-[#EF4444]/50 bg-[#EF4444]/15 text-red-200"
+                ? "border-[#059669]/50 bg-[#059669]/15 text-[#059669]"
+                : "border-[#DC2626]/50 bg-[#DC2626]/15 text-[#DC2626]"
             }`}
           >
             {toast.type === "ok" ? (
-              <CheckCircle2 className="h-4 w-4 text-[#10B981]" />
+              <CheckCircle2 className="h-4 w-4 text-[#059669]" />
             ) : (
-              <AlertTriangle className="h-4 w-4 text-[#EF4444]" />
+              <AlertTriangle className="h-4 w-4 text-[#DC2626]" />
             )}
             <span>{toast.text}</span>
           </div>
@@ -795,7 +887,7 @@ export function TeamPortalClient({
           <section className="space-y-4">
             <div className="flex items-center gap-2">
               <span
-                className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1 text-xs font-black uppercase tracking-wider text-white"
+                className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1 text-xs font-black uppercase tracking-wider text-[#0F172A]"
                 style={{
                   borderColor: `${data.team.primary_color}85`,
                   backgroundColor: `${data.team.primary_color}26`,
@@ -821,7 +913,7 @@ export function TeamPortalClient({
             {/* Matchday Squad Lineup Comparison */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="broadcast-card p-4">
-                <h3 className="text-xs font-black uppercase tracking-wider text-[#2563EB]">
+                <h3 className="text-xs font-black uppercase tracking-wider text-[#1D4ED8]">
                   {data.team.name}: Active Playing XI Lineup
                 </h3>
                 <div className="mt-3 space-y-1.5">
@@ -830,17 +922,17 @@ export function TeamPortalClient({
                     .map((p) => (
                       <div
                         key={p.id}
-                        className="flex items-center justify-between rounded-lg border border-[#2457A7]/50 bg-[#0A1D3E]/85 px-3 py-2 text-xs"
+                        className="flex items-center justify-between rounded-lg border border-[#1D4ED8]/50 bg-[#EEF2F7] px-3 py-2 text-xs"
                       >
-                        <span className="font-bold text-white">
+                        <span className="font-bold text-[#0F172A]">
                           #{p.jersey_number ?? "--"} {p.name}{" "}
                           {p.is_captain && (
-                            <span className="ml-1 rounded bg-[#28C5E5] px-1.5 py-0.5 text-[10px] font-black text-[#102A56]">
+                            <span className="ml-1 rounded bg-[#1D4ED8] px-1.5 py-0.5 text-[10px] font-black text-white">
                               C
                             </span>
                           )}
                         </span>
-                        <span className="text-[11px] text-blue-200/80">
+                        <span className="text-[11px] text-[#1D4ED8]">
                           {p.role.replace("_", " ")}
                         </span>
                       </div>
@@ -850,7 +942,7 @@ export function TeamPortalClient({
 
               {data.opponentTeam && (
                 <div className="broadcast-card p-4">
-                  <h3 className="text-xs font-black uppercase tracking-wider text-white">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#0F172A]">
                     {data.opponentTeam.name}: Opponent Lineup
                   </h3>
                   <div className="mt-3 space-y-1.5">
@@ -859,17 +951,17 @@ export function TeamPortalClient({
                       .map((p) => (
                         <div
                           key={p.id}
-                          className="flex items-center justify-between rounded-lg border border-[#2457A7]/50 bg-[#0A1D3E]/85 px-3 py-2 text-xs"
+                          className="flex items-center justify-between rounded-lg border border-[#1D4ED8]/50 bg-[#EEF2F7] px-3 py-2 text-xs"
                         >
-                          <span className="font-semibold text-blue-50">
+                          <span className="font-semibold text-[#1D4ED8]">
                             #{p.jersey_number ?? "--"} {p.name}
                             {p.is_captain && (
-                              <span className="ml-1 rounded bg-[#28C5E5]/25 px-1.5 py-0.5 text-[10px] text-[#28C5E5]">
+                              <span className="ml-1 rounded bg-[#1D4ED8]/25 px-1.5 py-0.5 text-[10px] text-[#1D4ED8]">
                                 C
                               </span>
                             )}
                           </span>
-                          <span className="text-[11px] text-blue-200/80">
+                          <span className="text-[11px] text-[#1D4ED8]">
                             {p.role.replace("_", " ")}
                           </span>
                         </div>
@@ -883,7 +975,7 @@ export function TeamPortalClient({
 
         {/* TEAM AUCTION & SQUAD CARDS (HIGH-RES PHOTOS & FULL DETAILS) */}
         <section className="broadcast-card p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F2937] pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
             <div className="flex items-center gap-2.5">
               <div
                 className="flex h-9 w-9 items-center justify-center rounded-xl border"
@@ -896,10 +988,10 @@ export function TeamPortalClient({
                 <Gavel className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="font-display text-base font-bold tracking-tight text-white sm:text-lg">
+                <h2 className="font-display text-base font-bold tracking-tight text-[#0F172A] sm:text-lg">
                   Team Auction Acquisitions &amp; Squad Profiles ({data.squad.length})
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-[#64748B]">
                   High-resolution player portraits, playing styles, career summaries, base prices, and final sold prices
                 </p>
               </div>
@@ -907,7 +999,7 @@ export function TeamPortalClient({
           </div>
 
           {data.squad.length === 0 ? (
-            <div className="mt-4 rounded-xl border border-dashed border-[#1F2937] bg-[#090D16] p-8 text-center text-xs text-slate-400">
+            <div className="mt-4 rounded-xl border border-dashed border-[#E2E8F0] bg-[#EEF2F7] p-8 text-center text-xs text-[#64748B]">
               No players acquired yet. Players won in the official Live Auction will appear here with their photos and sold prices.
             </div>
           ) : (
@@ -928,38 +1020,38 @@ export function TeamPortalClient({
                       />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded bg-[#2563EB]/20 border border-[#2563EB]/40 px-2 py-0.5 text-[10px] font-bold uppercase text-blue-300">
+                          <span className="rounded bg-[#1D4ED8]/20 border border-[#1D4ED8]/40 px-2 py-0.5 text-[10px] font-bold uppercase text-[#1D4ED8]">
                             {p.role.replace("_", " ")}
                           </span>
                           {p.is_captain && (
-                            <span className="rounded bg-[#F97316]/20 border border-[#F97316]/50 px-1.5 py-0.5 text-[10px] font-black uppercase text-[#F97316]">
+                            <span className="rounded bg-[#EA580C]/20 border border-[#EA580C]/50 px-1.5 py-0.5 text-[10px] font-black uppercase text-[#EA580C]">
                               CAPTAIN
                             </span>
                           )}
                         </div>
-                        <h3 className="truncate font-display text-base font-bold text-white">
+                        <h3 className="truncate font-display text-base font-bold text-[#0F172A]">
                           {p.name}
                           {p.jersey_number !== null && (
-                            <span className="ml-1.5 font-mono text-xs text-slate-400">
+                            <span className="ml-1.5 font-mono text-xs text-[#64748B]">
                               #{p.jersey_number}
                             </span>
                           )}
                         </h3>
-                        <p className="text-[11px] text-slate-400">
+                        <p className="text-[11px] text-[#64748B]">
                           {p.nationality}
                           {p.age ? ` · Age ${p.age}` : ""}
                         </p>
-                        <p className="text-[11px] text-slate-300">
+                        <p className="text-[11px] text-[#334155]">
                           {p.batting_style} · {p.bowling_style}
                         </p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pt-0.5">
-                          <span className="rounded border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-300 tabular-nums">
+                          <span className="rounded border border-[#EA580C]/40 bg-[#EA580C]/10 px-2 py-0.5 font-mono text-[11px] font-bold text-[#EA580C] tabular-nums">
                             {p.runs_scored} Runs
                           </span>
-                          <span className="rounded border border-[#EF4444]/40 bg-[#EF4444]/10 px-2 py-0.5 font-mono text-[11px] font-bold text-red-300 tabular-nums">
+                          <span className="rounded border border-[#DC2626]/40 bg-[#DC2626]/10 px-2 py-0.5 font-mono text-[11px] font-bold text-[#DC2626] tabular-nums">
                             {p.wickets_taken} Wkts
                           </span>
-                          <span className="rounded border border-[#1F2937] bg-[#090D16] px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-300 tabular-nums">
+                          <span className="rounded border border-[#E2E8F0] bg-[#EEF2F7] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#334155] tabular-nums">
                             {p.matches_played}M
                           </span>
                         </div>
@@ -967,33 +1059,33 @@ export function TeamPortalClient({
                     </div>
 
                     {p.stats_summary && (
-                      <p className="rounded-lg border border-[#1F2937] bg-[#090D16] p-2.5 text-xs leading-relaxed text-slate-300">
+                      <p className="rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] p-2.5 text-xs leading-relaxed text-[#334155]">
                         {p.stats_summary}
                       </p>
                     )}
 
-                    <div className="grid grid-cols-3 gap-2 border-t border-[#1F2937] pt-3 text-[11px]">
-                      <div className="rounded-lg bg-[#090D16] p-2">
-                        <span className="block text-[9px] uppercase text-slate-500">
+                    <div className="grid grid-cols-3 gap-2 border-t border-[#E2E8F0] pt-3 text-[11px]">
+                      <div className="rounded-lg bg-[#EEF2F7] p-2">
+                        <span className="block text-[9px] uppercase text-[#64748B]">
                           Base Price
                         </span>
-                        <span className="font-mono font-bold text-slate-200 tabular-nums">
+                        <span className="font-mono font-bold text-[#0F172A] tabular-nums">
                           {formatCurrencyINR(p.base_price)}
                         </span>
                       </div>
-                      <div className="rounded-lg bg-[#090D16] p-2">
-                        <span className="block text-[9px] uppercase text-slate-500">
+                      <div className="rounded-lg bg-[#EEF2F7] p-2">
+                        <span className="block text-[9px] uppercase text-[#64748B]">
                           Sold Price
                         </span>
-                        <span className="font-mono font-bold text-[#10B981] tabular-nums">
+                        <span className="font-mono font-bold text-[#059669] tabular-nums">
                           {finalPrice > 0 ? formatCurrencyINR(finalPrice) : "Direct"}
                         </span>
                       </div>
-                      <div className="rounded-lg bg-[#090D16] p-2">
-                        <span className="block text-[9px] uppercase text-slate-500">
+                      <div className="rounded-lg bg-[#EEF2F7] p-2">
+                        <span className="block text-[9px] uppercase text-[#64748B]">
                           Tournament Best
                         </span>
-                        <span className="font-mono font-bold text-white tabular-nums">
+                        <span className="font-mono font-bold text-[#0F172A] tabular-nums">
                           HS {p.highest_score} · {p.best_bowling || "0/0"}
                         </span>
                       </div>
@@ -1007,27 +1099,27 @@ export function TeamPortalClient({
 
         {/* PER-PLAYER PERFORMANCE ANALYTICS GRAPHS */}
         <section className="broadcast-card p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2457A7]/70 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1D4ED8]/70 pb-4">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2457A7] text-[#28C5E5]">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1D4ED8] text-[#1D4ED8]">
                 <BarChart3 className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-base font-black tracking-tight text-white sm:text-lg">
+                <h2 className="text-base font-black tracking-tight text-[#0F172A] sm:text-lg">
                   Player Performance Analytics ({data.squad.length} Players)
                 </h2>
-                <p className="text-xs text-blue-200/75">
+                <p className="text-xs text-[#1D4ED8]">
                   Interactive match-by-match runs, wickets, strike rate &amp; MVP progression for every squad member
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3 text-[11px] font-semibold text-blue-100/85">
+            <div className="flex items-center gap-3 text-[11px] font-semibold text-[#1D4ED8]">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#28C5E5]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#1D4ED8]" />
                 Trend &amp; 6s
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#2457A7]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#1D4ED8]" />
                 Match Bars &amp; 4s
               </span>
               <span className="inline-flex items-center gap-1.5">
@@ -1050,15 +1142,15 @@ export function TeamPortalClient({
 
         {/* FULL PLAYER SQUAD ROSTER */}
         <section className="broadcast-card p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2457A7]/70 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1D4ED8]/70 pb-4">
             <div className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-[#28C5E5]" />
-              <h2 className="text-base font-black text-white">
+              <Users className="h-5 w-5 text-[#1D4ED8]" />
+              <h2 className="text-base font-black text-[#0F172A]">
                 Full Player Squad Roster ({data.squad.length})
               </h2>
             </div>
 
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#F97316]/50 bg-[#F97316]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#F97316]">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#EA580C]/50 bg-[#EA580C]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
               <Gavel className="h-3.5 w-3.5" />
               Auction-Acquired Players Only
             </span>
@@ -1067,7 +1159,7 @@ export function TeamPortalClient({
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[#2457A7]/70 text-[11px] uppercase tracking-wider text-[#28C5E5]">
+                <tr className="border-b border-[#1D4ED8]/70 text-[11px] uppercase tracking-wider text-[#1D4ED8]">
                   <th className="py-2.5 pr-3">Jersey</th>
                   <th className="py-2.5 pr-3">Player</th>
                   <th className="px-2 py-2.5">Role</th>
@@ -1078,10 +1170,10 @@ export function TeamPortalClient({
                   <th className="py-2.5 pl-2 text-center">Captain</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#2457A7]/40">
+              <tbody className="divide-y divide-[#1D4ED8]/40">
                 {data.squad.map((p) => (
-                  <tr key={p.id} className="transition hover:bg-[#2457A7]/25">
-                    <td className="py-3 pr-3 font-mono font-bold text-[#28C5E5]">
+                  <tr key={p.id} className="transition hover:bg-[#1D4ED8]/25">
+                    <td className="py-3 pr-3 font-mono font-bold text-[#1D4ED8]">
                       #{p.jersey_number ?? "--"}
                     </td>
                     <td className="py-3 pr-3">
@@ -1093,15 +1185,15 @@ export function TeamPortalClient({
                           accentColor={data.team.primary_color}
                         />
                         <div>
-                          <p className="font-bold text-white">{p.name}</p>
-                          <p className="text-[10px] text-blue-200/75">
+                          <p className="font-bold text-[#0F172A]">{p.name}</p>
+                          <p className="text-[10px] text-[#1D4ED8]">
                             {p.batting_style} · {p.bowling_style}
                           </p>
                         </div>
                       </div>
                     </td>
                     <td className="px-2 py-3">
-                      <span className="rounded bg-[#2457A7]/70 px-2 py-0.5 text-[10px] font-bold text-white">
+                      <span className="rounded bg-[#1D4ED8]/70 px-2 py-0.5 text-[10px] font-bold text-[#0F172A]">
                         {p.role.replace("_", " ")}
                       </span>
                     </td>
@@ -1110,17 +1202,17 @@ export function TeamPortalClient({
                         type="button"
                         onClick={() => jumpToPlayerGraph(p.id)}
                         title="Inspect full performance chart"
-                        className="rounded-lg border border-[#2457A7]/60 bg-[#0A1D3E]/80 px-2 py-1 transition hover:border-[#28C5E5]"
+                        className="rounded-lg border border-[#1D4ED8]/60 bg-[#EEF2F7] px-2 py-1 transition hover:border-[#1D4ED8]"
                       >
                         <PlayerMiniSparkline player={p} />
                       </button>
                     </td>
-                    <td className="px-2 py-3 text-right font-mono font-bold text-[#28C5E5] tabular-nums">
+                    <td className="px-2 py-3 text-right font-mono font-bold text-[#1D4ED8] tabular-nums">
                       {p.auction_price > 0
                         ? formatCurrencyINR(p.auction_price)
                         : "Retained"}
                     </td>
-                    <td className="px-2 py-3 text-right font-mono text-white tabular-nums">
+                    <td className="px-2 py-3 text-right font-mono text-[#0F172A] tabular-nums">
                       {p.runs_scored}R · {p.wickets_taken}W · {p.mvp_points} MVP
                     </td>
                     <td className="px-2 py-3 text-center">
@@ -1129,8 +1221,8 @@ export function TeamPortalClient({
                         onClick={() => togglePlayerFlag(p, "is_playing_xi")}
                         className={`rounded-md px-2.5 py-1 text-[10px] font-bold transition ${
                           p.is_playing_xi
-                            ? "border border-[#28C5E5]/70 bg-[#28C5E5]/20 text-white"
-                            : "border border-[#2457A7] bg-[#102A56] text-blue-200/70"
+                            ? "border border-[#1D4ED8]/70 bg-[#1D4ED8]/20 text-[#0F172A]"
+                            : "border border-[#1D4ED8] bg-[#EEF2F7] text-[#1D4ED8]"
                         }`}
                       >
                         {p.is_playing_xi ? "IN XI" : "BENCH"}
@@ -1142,8 +1234,8 @@ export function TeamPortalClient({
                         onClick={() => togglePlayerFlag(p, "is_captain")}
                         className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold ${
                           p.is_captain
-                            ? "border border-[#28C5E5] bg-[#28C5E5] text-[#102A56]"
-                            : "text-blue-200/60 hover:text-white"
+                            ? "border border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                            : "text-[#1D4ED8] hover:text-[#0F172A]"
                         }`}
                       >
                         <Crown className="h-3 w-3" />
@@ -1164,15 +1256,15 @@ export function TeamPortalClient({
             onSubmit={handleSaveProfile}
             className="broadcast-card space-y-3.5 p-5 lg:col-span-5"
           >
-            <div className="flex items-center gap-2 border-b border-[#2457A7]/70 pb-3">
-              <Shield className="h-4 w-4 text-[#28C5E5]" />
-              <h2 className="text-sm font-black uppercase tracking-wider text-white">
+            <div className="flex items-center gap-2 border-b border-[#1D4ED8]/70 pb-3">
+              <Shield className="h-4 w-4 text-[#1D4ED8]" />
+              <h2 className="text-sm font-black uppercase tracking-wider text-[#0F172A]">
                 Team Principal &amp; Identity
               </h2>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-blue-100/80">
+              <label className="mb-1 block text-xs font-semibold text-[#1D4ED8]">
                 Team Principal Name
               </label>
               <input
@@ -1184,7 +1276,7 @@ export function TeamPortalClient({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-blue-100/80">
+                <label className="mb-1 block text-xs font-semibold text-[#1D4ED8]">
                   Principal Email
                 </label>
                 <input
@@ -1194,7 +1286,7 @@ export function TeamPortalClient({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-blue-100/80">
+                <label className="mb-1 block text-xs font-semibold text-[#1D4ED8]">
                   Contact Phone
                 </label>
                 <input
@@ -1206,7 +1298,7 @@ export function TeamPortalClient({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-blue-100/80">
+              <label className="mb-1 block text-xs font-semibold text-[#1D4ED8]">
                 Franchise Motto
               </label>
               <input
@@ -1228,9 +1320,9 @@ export function TeamPortalClient({
 
           {/* Coaching & Support Staff */}
           <div className="broadcast-card space-y-4 p-5 lg:col-span-7">
-            <div className="flex items-center gap-2 border-b border-[#2457A7]/70 pb-3">
-              <UserCheck className="h-4 w-4 text-[#28C5E5]" />
-              <h2 className="text-sm font-black uppercase tracking-wider text-white">
+            <div className="flex items-center gap-2 border-b border-[#1D4ED8]/70 pb-3">
+              <UserCheck className="h-4 w-4 text-[#1D4ED8]" />
+              <h2 className="text-sm font-black uppercase tracking-wider text-[#0F172A]">
                 Coaching &amp; Support Staff ({staff.length})
               </h2>
             </div>
@@ -1242,18 +1334,18 @@ export function TeamPortalClient({
                   className="broadcast-panel flex items-center justify-between px-3.5 py-3"
                 >
                   <div>
-                    <p className="text-xs font-bold text-white">{member.name}</p>
-                    <p className="text-[11px] font-semibold text-[#28C5E5]">
+                    <p className="text-xs font-bold text-[#0F172A]">{member.name}</p>
+                    <p className="text-[11px] font-semibold text-[#1D4ED8]">
                       {member.role}
                     </p>
-                    <p className="text-[10px] text-blue-200/70">
+                    <p className="text-[10px] text-[#1D4ED8]">
                       Experience: {member.experience}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleRemoveStaff(idx)}
-                    className="rounded-lg p-1.5 text-blue-200/70 hover:bg-red-500/20 hover:text-red-200"
+                    className="rounded-lg p-1.5 text-[#1D4ED8] hover:bg-[#DC2626]/10 hover:text-[#DC2626]"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -1263,7 +1355,7 @@ export function TeamPortalClient({
 
             <form
               onSubmit={handleAddStaff}
-              className="grid grid-cols-1 gap-2 border-t border-[#2457A7]/60 pt-3 sm:grid-cols-4"
+              className="grid grid-cols-1 gap-2 border-t border-[#1D4ED8]/60 pt-3 sm:grid-cols-4"
             >
               <input
                 required

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     canonical: buildCanonicalUrl("/dashboard"),
   },
   openGraph: {
-    title: "Live Broadcast Hub & Tournament Standings | Cricscore",
+    title: "Live Broadcast Hub & Tournament Standings | CricScore",
     description:
       "Real-time scores, Run vs Over graphs, live franchise auctions, points table, and player records.",
     url: buildCanonicalUrl("/dashboard"),

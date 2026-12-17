@@ -106,7 +106,7 @@ export function verifyTotpToken(
 export function buildOtpAuthUri(
   username: string,
   secret: string,
-  issuer = "Cricscore"
+  issuer = "CricScore"
 ): string {
   const label = encodeURIComponent(`${issuer}:${username}`);
   const encodedIssuer = encodeURIComponent(issuer);

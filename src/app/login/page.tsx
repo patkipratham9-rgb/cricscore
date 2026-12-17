@@ -5,7 +5,7 @@ import { buildCanonicalUrl } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "Sign In & Role Access Portal",
   description:
-    "Sign in securely to Cricscore with bcrypt-hashed credentials, Cloudflare Turnstile anti-bot checks, brute-force lockout protection, and Admin TOTP 2FA.",
+    "Sign in securely to CricScore with bcrypt-hashed credentials, Cloudflare Turnstile anti-bot checks, brute-force lockout protection, and Admin TOTP 2FA.",
   alternates: {
     canonical: buildCanonicalUrl("/login"),
   },

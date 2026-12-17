@@ -919,7 +919,7 @@ CREATE TABLE IF NOT EXISTS public.whatsapp_alert_config (
 
 CREATE TABLE IF NOT EXISTS public.whatsapp_alert_logs (
   id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  event_type     TEXT NOT NULL CHECK (event_type IN ('NEXT_MATCH', 'TOSS_RESULT', 'MATCH_COMPLETED', 'TEST')),
+  event_type     TEXT NOT NULL CHECK (event_type IN ('NEXT_MATCH', 'TOSS_RESULT', 'MATCH_COMPLETED', 'BREAK', 'TEA_BREAK', 'LUNCH_BREAK', 'TEST')),
   match_id       UUID REFERENCES public.matches(id) ON DELETE SET NULL,
   headline       TEXT NOT NULL,
   message_text   TEXT NOT NULL,

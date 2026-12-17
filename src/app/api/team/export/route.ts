@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { escapeCsvCell } from "@/lib/csv";
 import { requireRole } from "@/lib/security/auth-guard";
 import {
   computeAuctionCompletionState,
@@ -9,16 +10,6 @@ import {
 } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
-
-function escapeCsvCell(value: string | number | boolean | null | undefined): string {
-  const raw = value === null || value === undefined ? "" : String(value);
-  // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
-  const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-  if (/[",\r\n]/.test(neutralized)) {
-    return `"${neutralized.replace(/"/g, '""')}"`;
-  }
-  return neutralized;
-}
 
 function formatRoleLabel(role: string): string {
   switch (role) {

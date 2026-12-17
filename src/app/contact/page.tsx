@@ -9,14 +9,14 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Contact Tournament Operations & Support",
   description:
-    "Reach the Cricscore Tournament Desk for live scoring inquiries, franchise auction operations, media broadcast requests, or privacy support.",
+    "Reach the CricScore Tournament Desk for live scoring inquiries, franchise auction operations, media broadcast requests, or privacy support.",
   alternates: {
     canonical: buildCanonicalUrl("/contact"),
   },
   openGraph: {
-    title: "Contact Tournament Operations & Support | Cricscore",
+    title: "Contact Tournament Operations & Support | CricScore",
     description:
-      "Submit inquiries directly to the Cricscore Tournament Operations Desk with instant ticket tracking.",
+      "Submit inquiries directly to the CricScore Tournament Operations Desk with instant ticket tracking.",
     url: buildCanonicalUrl("/contact"),
   },
 };

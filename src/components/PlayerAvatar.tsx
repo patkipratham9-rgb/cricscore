@@ -30,7 +30,7 @@ export function PlayerAvatar({
   name,
   photoUrl,
   size = "md",
-  accentColor = "#2563EB",
+  accentColor = "#1D4ED8",
   className = "",
 }: PlayerAvatarProps) {
   const [imgError, setImgError] = useState(false);
@@ -39,10 +39,10 @@ export function PlayerAvatar({
 
   return (
     <div
-      className={`relative shrink-0 overflow-hidden rounded-xl border bg-[#090D16] flex items-center justify-center font-display font-black text-white ${SIZE_CLASSES[size]} ${className}`}
+      className={`relative shrink-0 overflow-hidden rounded-xl border bg-[#EEF2F7] flex items-center justify-center font-display font-black text-[#0F172A] ${SIZE_CLASSES[size]} ${className}`}
       style={{
         borderColor: `${accentColor}66`,
-        backgroundColor: showPhoto ? "#090D16" : `${accentColor}22`,
+        backgroundColor: showPhoto ? "#EEF2F7" : `${accentColor}1F`,
       }}
     >
       {showPhoto ? (

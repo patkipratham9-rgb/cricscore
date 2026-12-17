@@ -160,7 +160,7 @@ export async function PATCH(request: NextRequest) {
     const targetTeamId =
       session.role === "TEAM" ? session.teamId : parsed.data.teamId;
     if (!targetTeamId) {
-      return NextResponse.json({ error: "Team ID required." }, { status: 400 });
+      return NextResponse.json({ error: "Team ID is required." }, { status: 400 });
     }
 
     const { teamId: _ignored, ...patch } = parsed.data;

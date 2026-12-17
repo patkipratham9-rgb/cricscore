@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
     const ipLimit = await checkIpRateLimit(ip, "register");
     if (ipLimit.blocked) {
       return NextResponse.json(
-        { error: "Too many registration attempts. Please try later." },
+        { error: "Too many registration attempts. Please try again later." },
         { status: 429 }
       );
     }

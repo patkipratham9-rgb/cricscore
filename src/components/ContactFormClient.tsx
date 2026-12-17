@@ -159,14 +159,14 @@ export function ContactFormClient({
       setMessage("");
       setTurnstileReset((v) => v + 1);
     } catch {
-      setError("Network error while sending message. Please retry.");
+      setError("Network error while sending message. Please try again.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="min-h-screen bg-[#090D16] text-slate-100">
+    <div className="min-h-screen bg-[#F4F6FA] text-[#0F172A]">
       <Navbar session={session} tournamentName={tournamentName} />
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 pt-6 sm:px-6">
@@ -181,41 +181,41 @@ export function ContactFormClient({
           {/* Left Context & Direct Links */}
           <div className="space-y-4 lg:col-span-5">
             <div className="broadcast-card p-6 space-y-4">
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-[#2563EB]/50 bg-[#2563EB]/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-300">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-[#1D4ED8]/50 bg-[#1D4ED8]/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#1D4ED8]">
                 <Mail className="h-3.5 w-3.5" />
                 Official Support Desk
               </span>
-              <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">
+              <h1 className="font-display text-2xl font-bold text-[#0F172A] sm:text-3xl">
                 Contact Tournament Operations
               </h1>
-              <p className="text-sm leading-relaxed text-slate-400">
+              <p className="text-sm leading-relaxed text-[#64748B]">
                 Need help with franchise credentials, live scoring discrepancies,
                 auction purse audits, media broadcast feeds, or privacy
                 requests? Send us a message and get an immediate ticket ID.
               </p>
 
-              <div className="space-y-3 border-t border-[#1F2937] pt-4 text-xs text-slate-300">
+              <div className="space-y-3 border-t border-[#E2E8F0] pt-4 text-xs text-[#334155]">
                 <a
                   href="mailto:01fe25bca104@kletech.ac.in"
-                  className="flex items-center gap-2.5 rounded-lg border border-[#1F2937] bg-[#090D16] px-3 py-2.5 transition hover:border-[#2563EB]/60 hover:text-white"
+                  className="flex items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] px-3 py-2.5 transition hover:border-[#1D4ED8]/60 hover:text-[#0F172A]"
                 >
-                  <Mail className="h-4 w-4 text-[#2563EB]" />
+                  <Mail className="h-4 w-4 text-[#1D4ED8]" />
                   <div>
-                    <p className="text-[10px] uppercase tracking-wider text-slate-400">
+                    <p className="text-[10px] uppercase tracking-wider text-[#64748B]">
                       Official Operations Email
                     </p>
-                    <p className="font-mono font-bold text-white">01fe25bca104@kletech.ac.in</p>
+                    <p className="font-mono font-bold text-[#0F172A]">01fe25bca104@kletech.ac.in</p>
                   </div>
                 </a>
                 <div className="flex items-center gap-2.5">
-                  <Clock className="h-4 w-4 text-[#F97316]" />
+                  <Clock className="h-4 w-4 text-[#EA580C]" />
                   <span>Every inquiry is logged with a ticket reference number</span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <ShieldCheck className="h-4 w-4 text-[#10B981]" />
+                  <ShieldCheck className="h-4 w-4 text-[#059669]" />
                   <span>
                     Protected by Honeypot, IP Rate-Limiting &amp; Turnstile. See{" "}
-                    <Link href="/privacy" className="text-[#2563EB] hover:underline">
+                    <Link href="/privacy" className="text-[#1D4ED8] hover:underline">
                       Privacy Policy
                     </Link>
                     .
@@ -225,7 +225,7 @@ export function ContactFormClient({
             </div>
 
             <div className="broadcast-card p-5 space-y-2.5 text-xs">
-              <h2 className="font-display text-sm font-bold text-white">
+              <h2 className="font-display text-sm font-bold text-[#0F172A]">
                 Quick Portal Shortcuts
               </h2>
               <div className="flex flex-wrap gap-2">
@@ -245,16 +245,16 @@ export function ContactFormClient({
           {/* Right Working Contact Form */}
           <div className="broadcast-card p-6 lg:col-span-7">
             {ticket ? (
-              <div className="space-y-4 rounded-xl border border-[#10B981]/50 bg-[#10B981]/10 p-6 text-center">
-                <CheckCircle2 className="mx-auto h-12 w-12 text-[#10B981]" />
-                <h2 className="font-display text-xl font-bold text-white">
+              <div className="space-y-4 rounded-xl border border-[#059669]/50 bg-[#059669]/10 p-6 text-center">
+                <CheckCircle2 className="mx-auto h-12 w-12 text-[#059669]" />
+                <h2 className="font-display text-xl font-bold text-[#0F172A]">
                   Message Received!
                 </h2>
-                <p className="text-sm text-slate-300">
+                <p className="text-sm text-[#334155]">
                   Your inquiry has been saved and routed to the Tournament
                   Operations Desk.
                 </p>
-                <div className="mx-auto inline-block rounded-lg border border-[#10B981]/50 bg-[#090D16] px-4 py-2 font-mono text-sm font-bold text-[#10B981]">
+                <div className="mx-auto inline-block rounded-lg border border-[#059669]/50 bg-[#EEF2F7] px-4 py-2 font-mono text-sm font-bold text-[#059669]">
                   Ticket Reference: #{ticket.code}
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
@@ -279,7 +279,7 @@ export function ContactFormClient({
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
-                <h2 className="font-display text-lg font-bold text-white">
+                <h2 className="font-display text-lg font-bold text-[#0F172A]">
                   Send a Message
                 </h2>
 
@@ -307,8 +307,8 @@ export function ContactFormClient({
                 </div>
 
                 {error && (
-                  <div className="flex items-start gap-2 rounded-xl border border-[#EF4444]/50 bg-[#EF4444]/15 p-3 text-xs text-red-200">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
+                  <div className="flex items-start gap-2 rounded-xl border border-[#DC2626]/50 bg-[#DC2626]/15 p-3 text-xs text-[#DC2626]">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
                     <span>{error}</span>
                   </div>
                 )}
@@ -317,7 +317,7 @@ export function ContactFormClient({
                   <div>
                     <label
                       htmlFor="contact-name"
-                      className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400"
+                      className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#64748B]"
                     >
                       Your Name
                     </label>
@@ -334,7 +334,7 @@ export function ContactFormClient({
                   <div>
                     <label
                       htmlFor="contact-email"
-                      className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400"
+                      className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#64748B]"
                     >
                       Email Address
                     </label>
@@ -354,7 +354,7 @@ export function ContactFormClient({
                   <div>
                     <label
                       htmlFor="contact-category"
-                      className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400"
+                      className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#64748B]"
                     >
                       Inquiry Category
                     </label>
@@ -375,7 +375,7 @@ export function ContactFormClient({
                   <div>
                     <label
                       htmlFor="contact-subject"
-                      className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400"
+                      className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#64748B]"
                     >
                       Subject
                     </label>
@@ -394,7 +394,7 @@ export function ContactFormClient({
                 <div>
                   <label
                     htmlFor="contact-message"
-                    className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400"
+                    className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#64748B]"
                   >
                     Message
                   </label>
@@ -431,11 +431,11 @@ export function ContactFormClient({
 
         {/* TRACK INQUIRY PROGRESS SECTION */}
         <section className="broadcast-card p-6 space-y-5">
-          <div className="border-b border-[#1F2937] pb-4">
-            <h2 className="font-display text-lg font-bold text-white">
+          <div className="border-b border-[#E2E8F0] pb-4">
+            <h2 className="font-display text-lg font-bold text-[#0F172A]">
               Track Inquiry Progress
             </h2>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-[#64748B]">
               Enter your Ticket ID and Email Address to check live status updates
               and read official replies from the Tournament Operations Desk.
             </p>
@@ -448,7 +448,7 @@ export function ContactFormClient({
             <div className="sm:col-span-4">
               <label
                 htmlFor="lookup-ticket"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400"
+                className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#64748B]"
               >
                 Ticket ID
               </label>
@@ -465,7 +465,7 @@ export function ContactFormClient({
             <div className="sm:col-span-5">
               <label
                 htmlFor="lookup-email"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400"
+                className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#64748B]"
               >
                 Email Address
               </label>
@@ -492,8 +492,8 @@ export function ContactFormClient({
           </form>
 
           {lookupError && (
-            <div className="flex items-start gap-2 rounded-xl border border-[#EF4444]/50 bg-[#EF4444]/15 p-3 text-xs text-red-200">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
+            <div className="flex items-start gap-2 rounded-xl border border-[#DC2626]/50 bg-[#DC2626]/15 p-3 text-xs text-[#DC2626]">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
               <span>{lookupError}</span>
             </div>
           )}
@@ -512,25 +512,25 @@ export function ContactFormClient({
             ];
 
             return (
-              <div className="rounded-xl border border-[#1F2937] bg-[#090D16] p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2937] pb-3">
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded bg-[#2563EB]/20 border border-[#2563EB]/50 px-2.5 py-0.5 font-mono text-xs font-bold text-blue-300">
+                    <span className="rounded bg-[#1D4ED8]/20 border border-[#1D4ED8]/50 px-2.5 py-0.5 font-mono text-xs font-bold text-[#1D4ED8]">
                       {trackedTicket.ticket_code}
                     </span>
                     <span
                       className={`rounded-md border px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider ${
                         trackedTicket.status === "RESOLVED"
-                          ? "border-[#10B981]/60 bg-[#10B981]/15 text-[#10B981]"
+                          ? "border-[#059669]/60 bg-[#059669]/15 text-[#059669]"
                           : trackedTicket.status === "IN_PROGRESS"
-                            ? "border-[#2563EB]/60 bg-[#2563EB]/20 text-blue-300"
-                            : "border-[#F97316]/60 bg-[#F97316]/15 text-[#F97316]"
+                            ? "border-[#1D4ED8]/60 bg-[#1D4ED8]/20 text-[#1D4ED8]"
+                            : "border-[#EA580C]/60 bg-[#EA580C]/15 text-[#EA580C]"
                       }`}
                     >
                       {trackedTicket.status.replace("_", " ")}
                     </span>
                   </div>
-                  <span className="font-mono text-[11px] text-slate-400">
+                  <span className="font-mono text-[11px] text-[#64748B]">
                     Updated: {new Date(trackedTicket.updated_at).toLocaleString()}
                   </span>
                 </div>
@@ -545,9 +545,9 @@ export function ContactFormClient({
                         className={`rounded-lg border px-3 py-2 text-center text-xs font-bold ${
                           reached
                             ? st.idx === 2
-                              ? "border-[#10B981]/60 bg-[#10B981]/15 text-[#10B981]"
-                              : "border-[#2563EB]/60 bg-[#2563EB]/15 text-white"
-                            : "border-[#1F2937] bg-[#111827] text-slate-500"
+                              ? "border-[#059669]/60 bg-[#059669]/15 text-[#059669]"
+                              : "border-[#1D4ED8]/60 bg-[#1D4ED8]/15 text-[#0F172A]"
+                            : "border-[#E2E8F0] bg-[#FFFFFF] text-[#64748B]"
                         }`}
                       >
                         {st.label}
@@ -557,24 +557,24 @@ export function ContactFormClient({
                 </div>
 
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                     Your Inquiry: {trackedTicket.subject}
                   </p>
-                  <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-300">
+                  <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-[#334155]">
                     {trackedTicket.message}
                   </p>
                 </div>
 
-                <div className="rounded-lg border border-[#10B981]/40 bg-[#10B981]/10 p-3.5">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#10B981]">
+                <div className="rounded-lg border border-[#059669]/40 bg-[#059669]/10 p-3.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#059669]">
                     Official Tournament Desk Response
                   </p>
                   {trackedTicket.admin_reply ? (
-                    <p className="mt-1.5 whitespace-pre-wrap text-xs leading-relaxed text-slate-100">
+                    <p className="mt-1.5 whitespace-pre-wrap text-xs leading-relaxed text-[#0F172A]">
                       {trackedTicket.admin_reply}
                     </p>
                   ) : (
-                    <p className="mt-1 text-xs text-slate-400">
+                    <p className="mt-1 text-xs text-[#64748B]">
                       Your ticket is queued for review. Official responses from
                       an administrator will appear here automatically.
                     </p>

@@ -273,6 +273,9 @@ export type WhatsAppAlertEvent =
   | "NEXT_MATCH"
   | "TOSS_RESULT"
   | "MATCH_COMPLETED"
+  | "BREAK"
+  | "TEA_BREAK"
+  | "LUNCH_BREAK"
   | "TEST";
 
 export type WhatsAppAlertStatus = "QUEUED_MANUAL";

@@ -1,6 +1,6 @@
-# Cricscore Technical Architecture
+# CricScore Technical Architecture
 
-This document details the runtime architecture, database schema, security gateway, and scoring/auction engines powering Cricscore.
+This document details the runtime architecture, database schema, security gateway, and scoring/auction engines powering CricScore.
 
 ## System Topology
 

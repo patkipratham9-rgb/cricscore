@@ -59,7 +59,7 @@ export function TurnstileWidget({ onVerify, resetSignal = 0 }: TurnstileWidgetPr
       containerRef.current.innerHTML = "";
       widgetIdRef.current = window.turnstile.render(containerRef.current, {
         sitekey: siteKey,
-        theme: "dark",
+        theme: "light",
         callback: (token) => {
           setVerified(true);
           onVerify(token);
@@ -103,14 +103,14 @@ export function TurnstileWidget({ onVerify, resetSignal = 0 }: TurnstileWidgetPr
 
   if (isRealProdKey && !fallbackMode) {
     return (
-      <div className="rounded-xl border border-slate-800 bg-[#080D19] p-3">
+      <div className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-3">
         <div ref={containerRef} />
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-[#1F2937] bg-[#090D16] p-3.5">
+    <div className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-3.5">
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
@@ -120,37 +120,37 @@ export function TurnstileWidget({ onVerify, resetSignal = 0 }: TurnstileWidgetPr
           <span
             className={`flex h-6 w-6 items-center justify-center rounded-md border transition ${
               verified
-                ? "border-[#10B981] bg-[#10B981]/20 text-[#10B981]"
-                : "border-[#1F2937] bg-[#111827] hover:border-[#2563EB]"
+                ? "border-[#059669] bg-[#059669]/15 text-[#059669]"
+                : "border-[#CBD5E1] bg-[#FFFFFF] hover:border-[#1D4ED8]"
             }`}
           >
             {verifying ? (
-              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-sky-400 border-t-transparent" />
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#1D4ED8] border-t-transparent" />
             ) : verified ? (
               <CheckCircle2 className="h-4 w-4" />
             ) : null}
           </span>
           <div>
-            <p className="text-xs font-semibold text-slate-100">
+            <p className="text-xs font-semibold text-[#0F172A]">
               {verified
                 ? "Human Verification Passed"
                 : verifying
                   ? "Verifying browser integrity..."
                   : "Verify you are human (Turnstile)"}
             </p>
-            <p className="text-[10px] text-slate-400">
-              Anti-bot protection · Honeypot & IP rate limiting active
+            <p className="text-[10px] text-[#64748B]">
+              Anti-bot protection · Honeypot &amp; IP rate limiting active
             </p>
           </div>
         </button>
 
         <div className="flex flex-col items-end">
           {verified ? (
-            <ShieldCheck className="h-5 w-5 text-emerald-400" />
+            <ShieldCheck className="h-5 w-5 text-[#059669]" />
           ) : (
-            <ShieldAlert className="h-5 w-5 text-amber-400" />
+            <ShieldAlert className="h-5 w-5 text-[#EA580C]" />
           )}
-          <span className="mt-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-500">
+          <span className="mt-0.5 text-[9px] font-bold uppercase tracking-wider text-[#64748B]">
             Turnstile
           </span>
         </div>

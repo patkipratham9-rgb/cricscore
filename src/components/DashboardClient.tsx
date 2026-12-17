@@ -10,9 +10,11 @@ import {
   Search,
   Sparkles,
   Trophy,
+  UserPlus,
   Wallet,
 } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { Footer } from "@/components/Footer";
 import { LiveMatchCard } from "@/components/LiveMatchCard";
@@ -252,34 +254,42 @@ export function DashboardClient({
         <section className="broadcast-card relative overflow-hidden p-5 sm:p-6">
           <Image
             src="/images/floodlight-stadium.webp"
-            alt="Floodlight Arena night stadium atmosphere"
+            alt="Daylight Stadium broadcast atmosphere"
             width={1200}
             height={420}
             loading="lazy"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.08]"
           />
-          <div className="relative z-10 flex flex-wrap items-end justify-between gap-3">
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#FFFFFF]/90 via-[#FFFFFF]/75 to-[#F4F6FA]/70" />
+          <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#2563EB]">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#1D4ED8]">
                 {snapshot.config.season_label} · {snapshot.config.sport_format}
               </p>
-              <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
                 Live Tournament Broadcast Center
               </h1>
             </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-              <span className="rounded-lg border border-[#1F2937] bg-[#090D16]/85 px-3 py-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#334155]">
+              <span className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
                 Teams:{" "}
-                <strong className="font-mono text-white">
+                <strong className="font-mono tabular-nums text-[#0F172A]">
                   {snapshot.teams.length}/{snapshot.config.max_teams}
                 </strong>
               </span>
-              <span className="rounded-lg border border-[#1F2937] bg-[#090D16]/85 px-3 py-1.5">
+              <span className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
                 Format:{" "}
-                <strong className="font-mono text-[#2563EB]">
+                <strong className="font-mono tabular-nums text-[#1D4ED8]">
                   {snapshot.config.overs_per_innings} Overs
                 </strong>
               </span>
+              <Link
+                href="/register-player"
+                className="broadcast-btn-primary px-3.5 py-1.5 text-xs"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>Register for Auction</span>
+              </Link>
             </div>
           </div>
         </section>
@@ -303,84 +313,84 @@ export function DashboardClient({
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Active Player on the Block */}
           <div className="broadcast-card p-5 lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2937] pb-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3.5">
               <div className="flex items-center gap-2">
-                <Gavel className="h-5 w-5 text-[#F97316]" />
-                <h2 className="font-display text-base font-bold tracking-tight text-white">
+                <Gavel className="h-5 w-5 text-[#EA580C]" />
+                <h2 className="font-display text-base font-bold tracking-tight text-[#0F172A]">
                   Live Franchise Auction Tracker
                 </h2>
               </div>
               <span
                 className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-[11px] font-bold uppercase ${
                   snapshot.config.auction_live && activeAuctionPlayer
-                    ? "border-[#F97316]/70 bg-[#F97316]/15 text-[#F97316]"
-                    : "border-[#1F2937] bg-[#090D16] text-slate-400"
+                    ? "border-[#EA580C]/70 bg-[#EA580C]/15 text-[#EA580C]"
+                    : "border-[#E2E8F0] bg-[#EEF2F7] text-[#64748B]"
                 }`}
               >
-                <Sparkles className="h-3 w-3 text-[#F97316]" />
+                <Sparkles className="h-3 w-3 text-[#EA580C]" />
                 {activeAuctionPlayer ? "ON THE BLOCK" : "AUCTION STANDBY"}
               </span>
             </div>
 
             {activeAuctionPlayer ? (
               <div className="mt-4 space-y-4">
-                <div className="flex flex-col justify-between gap-4 rounded-xl border border-[#F97316]/40 bg-gradient-to-br from-[#F97316]/12 via-[#111827] to-[#090D16] p-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col justify-between gap-4 rounded-xl border border-[#EA580C]/40 bg-gradient-to-br from-[#EA580C]/12 via-[#FFFFFF] to-[#FFFFFF] p-4 sm:flex-row sm:items-center">
                   <div className="flex items-start gap-4">
                     <PlayerAvatar
                       name={activeAuctionPlayer.name}
                       photoUrl={activeAuctionPlayer.photo_url}
                       size="xl"
-                      accentColor="#F97316"
+                      accentColor="#EA580C"
                       className="border-2 shadow-glow-orange"
                     />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded border border-[#2563EB]/40 bg-[#2563EB]/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-300">
+                        <span className="rounded border border-[#1D4ED8]/40 bg-[#1D4ED8]/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1D4ED8]">
                           {activeAuctionPlayer.role.replace("_", " ")}
                         </span>
-                        <span className="rounded border border-[#1F2937] bg-[#090D16] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                        <span className="rounded border border-[#E2E8F0] bg-[#EEF2F7] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#334155]">
                           {activeAuctionPlayer.nationality}
                           {activeAuctionPlayer.age ? ` · Age ${activeAuctionPlayer.age}` : ""}
                         </span>
                       </div>
-                      <h3 className="mt-1.5 font-display text-2xl font-bold text-white">
+                      <h3 className="mt-1.5 font-display text-2xl font-bold text-[#0F172A]">
                         {activeAuctionPlayer.name}
                       </h3>
-                      <p className="mt-0.5 text-xs text-slate-400">
+                      <p className="mt-0.5 text-xs text-[#64748B]">
                         {activeAuctionPlayer.batting_style} ·{" "}
                         {activeAuctionPlayer.bowling_style}
                       </p>
                       {activeAuctionPlayer.stats_summary && (
-                        <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-300">
+                        <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-[#334155]">
                           {activeAuctionPlayer.stats_summary}
                         </p>
                       )}
-                      <p className="mt-2 text-xs text-slate-300">
+                      <p className="mt-2 text-xs text-[#334155]">
                         Base Price:{" "}
-                        <span className="font-mono font-bold text-white">
+                        <span className="font-mono font-bold text-[#0F172A]">
                           {formatCurrencyINR(activeAuctionPlayer.base_price)}
                         </span>
                       </p>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-[#F97316]/55 bg-[#090D16] px-4 py-3 text-left shadow-glow-orange sm:text-right">
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-[#F97316]">
+                  <div className="rounded-xl border border-[#EA580C]/55 bg-[#EEF2F7] px-4 py-3 text-left shadow-glow-orange sm:text-right">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-[#EA580C]">
                       Highest Active Bid
                     </p>
-                    <p className="mt-1 font-mono text-2xl font-extrabold text-white tabular-nums sm:text-3xl">
+                    <p className="mt-1 font-mono text-2xl font-extrabold text-[#0F172A] tabular-nums sm:text-3xl">
                       {highestActiveBid
                         ? formatCurrencyINR(highestActiveBid.bid_amount)
                         : formatCurrencyINR(activeAuctionPlayer.base_price)}
                     </p>
-                    <p className="mt-1 text-xs font-semibold text-[#F97316]">
+                    <p className="mt-1 text-xs font-semibold text-[#EA580C]">
                       {highestBidTeam
                         ? `Leading: ${highestBidTeam.name} (${highestBidTeam.short_code})`
                         : "Opening bid available"}
                     </p>
                     {nextBidMeta && (
-                      <div className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-md border border-[#1F2937] bg-[#111827] px-2.5 py-1 font-mono text-[10px] text-slate-300">
-                        <span className="font-bold text-[#F97316]">
+                      <div className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1 font-mono text-[10px] text-[#334155]">
+                        <span className="font-bold text-[#EA580C]">
                           Slab: {nextBidMeta.slabRange}
                         </span>
                         <span>·</span>
@@ -411,7 +421,7 @@ export function DashboardClient({
                           ))}
                         </select>
                       ) : (
-                        <span className="text-xs font-semibold text-sky-300">
+                        <span className="text-xs font-semibold text-[#1D4ED8]">
                           Bidding as {teamMap.get(session.teamId || "")?.name}
                         </span>
                       )}
@@ -422,7 +432,7 @@ export function DashboardClient({
                           key={inc}
                           disabled={bidBusy}
                           onClick={() => handleQuickBid(inc)}
-                          className="rounded-lg border border-[#F97316]/60 bg-[#F97316]/15 px-3 py-1.5 font-mono text-xs font-bold text-[#F97316] transition hover:bg-[#F97316] hover:text-slate-950 disabled:opacity-50"
+                          className="rounded-lg border border-[#EA580C]/60 bg-[#EA580C]/15 px-3 py-1.5 font-mono text-xs font-bold text-[#EA580C] transition hover:bg-[#EA580C] hover:text-slate-950 disabled:opacity-50"
                         >
                           +{formatCurrencyINR(inc)}
                         </button>
@@ -435,8 +445,8 @@ export function DashboardClient({
                   <p
                     className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
                       bidFeedback.type === "ok"
-                        ? "border-[#10B981]/50 bg-[#10B981]/15 text-emerald-200"
-                        : "border-[#EF4444]/50 bg-[#EF4444]/15 text-red-200"
+                        ? "border-[#059669]/50 bg-[#059669]/15 text-[#059669]"
+                        : "border-[#DC2626]/50 bg-[#DC2626]/15 text-[#DC2626]"
                     }`}
                   >
                     {bidFeedback.text}
@@ -445,12 +455,12 @@ export function DashboardClient({
 
                 {/* Recent Bid Ticker */}
                 <div>
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                     Live Bid History
                   </p>
                   <div className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
                     {activePlayerBids.length === 0 ? (
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-[#64748B]">
                         No bids placed yet for this player.
                       </p>
                     ) : (
@@ -459,7 +469,7 @@ export function DashboardClient({
                         return (
                           <div
                             key={b.id}
-                            className="flex items-center justify-between rounded-lg border border-[#1F2937] bg-[#090D16] px-3 py-2 text-xs"
+                            className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] px-3 py-2 text-xs"
                           >
                             <div className="flex items-center gap-2">
                               <span
@@ -469,20 +479,20 @@ export function DashboardClient({
                                     bTeam?.primary_color || "#38BDF8",
                                 }}
                               />
-                              <span className="font-semibold text-slate-200">
+                              <span className="font-semibold text-[#0F172A]">
                                 {bTeam?.name || "Team"}
                               </span>
                               <span
                                 className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                                   b.status === "ACTIVE"
-                                    ? "bg-emerald-500/20 text-emerald-300"
-                                    : "bg-slate-800 text-slate-400"
+                                    ? "bg-[#059669]/10 text-[#059669]"
+                                    : "bg-[#EEF2F7] text-[#64748B]"
                                 }`}
                               >
                                 {b.status}
                               </span>
                             </div>
-                            <span className="font-mono font-bold text-[#F97316] tabular-nums">
+                            <span className="font-mono font-bold text-[#EA580C] tabular-nums">
                               {formatCurrencyINR(b.bid_amount)}
                             </span>
                           </div>
@@ -493,7 +503,7 @@ export function DashboardClient({
                 </div>
               </div>
             ) : (
-              <div className="mt-6 rounded-xl border border-dashed border-slate-800 p-6 text-center text-xs text-slate-400">
+              <div className="mt-6 rounded-xl border border-dashed border-[#E2E8F0] p-6 text-center text-xs text-[#64748B]">
                 No player is currently on the block. An Admin can put the next
                 prospect up for bidding from the Admin Command panel.
               </div>
@@ -502,21 +512,21 @@ export function DashboardClient({
 
           {/* Remaining Purse Balance for All Teams */}
           <div className="broadcast-card p-5 lg:col-span-5">
-            <div className="flex items-center justify-between border-b border-[#1F2937] pb-3.5">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3.5">
               <div className="flex items-center gap-2">
-                <Wallet className="h-5 w-5 text-[#10B981]" />
-                <h2 className="font-display text-base font-bold tracking-tight text-white">
+                <Wallet className="h-5 w-5 text-[#059669]" />
+                <h2 className="font-display text-base font-bold tracking-tight text-[#0F172A]">
                   Franchise Purse Balances
                 </h2>
               </div>
-              <span className="text-[11px] font-semibold text-slate-400">
+              <span className="text-[11px] font-semibold text-[#64748B]">
                 Real-time Cap
               </span>
             </div>
 
             <div className="mt-4 space-y-3.5">
               {snapshot.teams.length === 0 && (
-                <div className="rounded-xl border border-dashed border-[#1F2937] bg-[#090D16] p-6 text-center text-xs text-slate-400">
+                <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#EEF2F7] p-6 text-center text-xs text-[#64748B]">
                   No teams registered yet. Add teams from the Admin panel to view franchise purses.
                 </div>
               )}
@@ -532,7 +542,7 @@ export function DashboardClient({
                 return (
                   <div
                     key={team.id}
-                    className="rounded-xl border border-[#1F2937] bg-[#090D16] p-3.5"
+                    className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-3.5"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
@@ -544,30 +554,30 @@ export function DashboardClient({
                           size="sm"
                         />
                         <div>
-                          <p className="text-xs font-bold text-slate-100">
+                          <p className="text-xs font-bold text-[#0F172A]">
                             {team.name}
                           </p>
-                          <p className="text-[10px] text-slate-400">
+                          <p className="text-[10px] text-[#64748B]">
                             {squadCount} Squad Players · Limit{" "}
                             {formatCurrencyINR(team.purse_limit)}
                           </p>
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="font-mono text-sm font-extrabold text-[#10B981] tabular-nums">
+                        <p className="font-mono text-sm font-extrabold text-[#059669] tabular-nums">
                           {formatCurrencyINR(team.purse_remaining)}
                         </p>
-                        <p className="text-[10px] text-slate-500">
+                        <p className="text-[10px] text-[#64748B]">
                           {pctRemaining}% left
                         </p>
                       </div>
                     </div>
-                    <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[#1F2937]">
+                    <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[#EEF2F7]">
                       <div
                         className="h-full rounded-full transition-all duration-500"
                         style={{
                           width: `${Math.min(100, Math.max(2, pctRemaining))}%`,
-                          backgroundColor: "#10B981",
+                          backgroundColor: "#059669",
                         }}
                       />
                     </div>
@@ -582,14 +592,14 @@ export function DashboardClient({
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Points Table */}
           <div className="broadcast-card overflow-hidden p-5 lg:col-span-7">
-            <div className="flex items-center justify-between border-b border-[#1F2937] pb-3.5">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3.5">
               <div className="flex items-center gap-2">
-                <Trophy className="h-5 w-5 text-[#2563EB]" />
-                <h2 className="font-display text-base font-bold tracking-tight text-white">
+                <Trophy className="h-5 w-5 text-[#1D4ED8]" />
+                <h2 className="font-display text-base font-bold tracking-tight text-[#0F172A]">
                   Tournament Points Table
                 </h2>
               </div>
-              <span className="text-[11px] font-semibold text-slate-400">
+              <span className="text-[11px] font-semibold text-[#64748B]">
                 Top 4 Qualify · Auto-updated on Match Completion
               </span>
             </div>
@@ -597,7 +607,7 @@ export function DashboardClient({
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                  <tr className="border-b border-[#E2E8F0] text-[11px] uppercase tracking-wider text-[#64748B]">
                     <th className="py-2.5 pr-2">#</th>
                     <th className="py-2.5 pr-3">Team</th>
                     <th className="px-2 py-2.5 text-center">P</th>
@@ -608,12 +618,12 @@ export function DashboardClient({
                     <th className="py-2.5 pl-2 text-right">Form</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/70">
+                <tbody className="divide-y divide-[#E2E8F0]">
                   {snapshot.teams.length === 0 && (
                     <tr>
                       <td
                         colSpan={8}
-                        className="py-8 text-center text-xs text-slate-400"
+                        className="py-8 text-center text-xs text-[#64748B]"
                       >
                         No teams registered yet. Standings will populate once teams and matches are added.
                       </td>
@@ -622,9 +632,9 @@ export function DashboardClient({
                   {snapshot.teams.map((t, index) => (
                     <tr
                       key={t.id}
-                      className="transition hover:bg-slate-800/30"
+                      className="transition hover:bg-[#EEF2F7]"
                     >
-                      <td className="py-3 pr-2 font-mono font-bold text-slate-400">
+                      <td className="py-3 pr-2 font-mono font-bold text-[#64748B]">
                         {index + 1}
                       </td>
                       <td className="py-3 pr-3">
@@ -636,31 +646,31 @@ export function DashboardClient({
                             primaryColor={t.primary_color}
                             size="xs"
                           />
-                          <span className="font-bold text-slate-100">
+                          <span className="font-bold text-[#0F172A]">
                             {t.name}
                           </span>
                         </div>
                       </td>
-                      <td className="px-2 py-3 text-center font-mono tabular-nums text-slate-300">
+                      <td className="px-2 py-3 text-center font-mono tabular-nums text-[#334155]">
                         {t.matches_played}
                       </td>
-                      <td className="px-2 py-3 text-center font-mono tabular-nums text-emerald-300">
+                      <td className="px-2 py-3 text-center font-mono tabular-nums text-[#059669]">
                         {t.matches_won}
                       </td>
-                      <td className="px-2 py-3 text-center font-mono tabular-nums text-rose-300">
+                      <td className="px-2 py-3 text-center font-mono tabular-nums text-[#DC2626]">
                         {t.matches_lost}
                       </td>
                       <td
                         className={`px-2 py-3 text-right font-mono tabular-nums ${
                           t.net_run_rate >= 0
-                            ? "text-emerald-300"
-                            : "text-rose-300"
+                            ? "text-[#059669]"
+                            : "text-[#DC2626]"
                         }`}
                       >
                         {t.net_run_rate >= 0 ? "+" : ""}
                         {Number(t.net_run_rate).toFixed(3)}
                       </td>
-                      <td className="px-2 py-3 text-center font-mono text-sm font-black text-sky-300 tabular-nums">
+                      <td className="px-2 py-3 text-center font-mono text-sm font-black text-[#1D4ED8] tabular-nums">
                         {t.points}
                       </td>
                       <td className="py-3 pl-2 text-right">
@@ -670,10 +680,10 @@ export function DashboardClient({
                               key={i}
                               className={`inline-flex h-5 w-5 items-center justify-center rounded text-[10px] font-black ${
                                 f === "W"
-                                  ? "bg-emerald-500/20 text-emerald-300"
+                                  ? "bg-[#059669]/10 text-[#059669]"
                                   : f === "L"
-                                    ? "bg-rose-500/20 text-rose-300"
-                                    : "bg-slate-700 text-slate-300"
+                                    ? "bg-[#DC2626]/10 text-[#DC2626]"
+                                    : "bg-[#EEF2F7] text-[#334155]"
                               }`}
                             >
                               {f}
@@ -690,14 +700,14 @@ export function DashboardClient({
 
           {/* Tournament Leaderboards */}
           <div className="broadcast-card p-5 lg:col-span-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2937] pb-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3.5">
               <div className="flex items-center gap-2">
-                <Award className="h-5 w-5 text-[#F97316]" />
-                <h2 className="font-display text-base font-bold tracking-tight text-white">
+                <Award className="h-5 w-5 text-[#EA580C]" />
+                <h2 className="font-display text-base font-bold tracking-tight text-[#0F172A]">
                   Tournament Records
                 </h2>
               </div>
-              <div className="flex rounded-lg border border-[#1F2937] bg-[#090D16] p-0.5 text-[11px] font-bold">
+              <div className="flex rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] p-0.5 text-[11px] font-bold">
                 {(
                   [
                     { id: "runs", label: "Top Scorers" },
@@ -710,8 +720,8 @@ export function DashboardClient({
                     onClick={() => setLeaderboardTab(tab.id)}
                     className={`rounded-md px-2.5 py-1 transition ${
                       leaderboardTab === tab.id
-                        ? "bg-[#2563EB] text-white"
-                        : "text-slate-400 hover:text-white"
+                        ? "bg-[#1D4ED8] text-white"
+                        : "text-[#64748B] hover:text-[#0F172A]"
                     }`}
                   >
                     {tab.label}
@@ -727,7 +737,7 @@ export function DashboardClient({
                   ? topWicketTakers
                   : topMvps
               ).length === 0 && (
-                <div className="rounded-xl border border-dashed border-[#1F2937] bg-[#090D16] p-6 text-center text-xs text-slate-400">
+                <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#EEF2F7] p-6 text-center text-xs text-[#64748B]">
                   No player statistics recorded yet.
                 </div>
               )}
@@ -758,14 +768,14 @@ export function DashboardClient({
                 return (
                   <div
                     key={p.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-[#1F2937] bg-[#090D16] px-3.5 py-2.5"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] px-3.5 py-2.5"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <span
                         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-black ${
                           idx === 0
-                            ? "bg-[#F97316] text-slate-950 shadow-glow-orange"
-                            : "bg-[#111827] border border-[#1F2937] text-slate-300"
+                            ? "bg-[#EA580C] text-slate-950 shadow-glow-orange"
+                            : "bg-[#FFFFFF] border border-[#E2E8F0] text-[#334155]"
                         }`}
                       >
                         {idx + 1}
@@ -774,16 +784,16 @@ export function DashboardClient({
                         name={p.name}
                         photoUrl={p.photo_url}
                         size="sm"
-                        accentColor={pTeam?.primary_color || "#2563EB"}
+                        accentColor={pTeam?.primary_color || "#1D4ED8"}
                       />
                       <div className="min-w-0">
-                        <p className="flex items-center gap-1.5 truncate text-xs font-bold text-white">
+                        <p className="flex items-center gap-1.5 truncate text-xs font-bold text-[#0F172A]">
                           <span className="truncate">{p.name}</span>
                           {idx === 0 && (
-                            <Flame className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                            <Flame className="h-3.5 w-3.5 shrink-0 text-[#EA580C]" />
                           )}
                         </p>
-                        <p className="truncate text-[10px] text-slate-400">
+                        <p className="truncate text-[10px] text-[#64748B]">
                           {pTeam?.name || "Free Agent"} ·{" "}
                           {p.role.replace("_", " ")} · {matchesPlayed}M
                         </p>
@@ -793,13 +803,13 @@ export function DashboardClient({
                     <div className="shrink-0 text-right">
                       {leaderboardTab === "runs" && (
                         <>
-                          <p className="font-mono text-sm font-black text-amber-300 tabular-nums">
+                          <p className="font-mono text-sm font-black text-[#EA580C] tabular-nums">
                             {totalRuns} Runs{" "}
-                            <span className="text-xs font-bold text-[#EF4444]">
+                            <span className="text-xs font-bold text-[#DC2626]">
                               · {totalWickets} Wkts
                             </span>
                           </p>
-                          <p className="font-mono text-[10px] text-slate-400 tabular-nums">
+                          <p className="font-mono text-[10px] text-[#64748B] tabular-nums">
                             HS {highestScore} · SR {sr} · {totalFours}×4{" "}
                             {totalSixes}×6
                           </p>
@@ -807,13 +817,13 @@ export function DashboardClient({
                       )}
                       {leaderboardTab === "wickets" && (
                         <>
-                          <p className="font-mono text-sm font-black text-[#EF4444] tabular-nums">
+                          <p className="font-mono text-sm font-black text-[#DC2626] tabular-nums">
                             {totalWickets} Wkts{" "}
-                            <span className="text-xs font-bold text-amber-300">
+                            <span className="text-xs font-bold text-[#EA580C]">
                               · {totalRuns} Runs
                             </span>
                           </p>
-                          <p className="font-mono text-[10px] text-slate-400 tabular-nums">
+                          <p className="font-mono text-[10px] text-[#64748B] tabular-nums">
                             {formatOvers(oversBowledBalls)} ov · Best{" "}
                             {bestBowling}
                           </p>
@@ -821,10 +831,10 @@ export function DashboardClient({
                       )}
                       {leaderboardTab === "mvp" && (
                         <>
-                          <p className="font-mono text-sm font-black text-sky-300 tabular-nums">
+                          <p className="font-mono text-sm font-black text-[#1D4ED8] tabular-nums">
                             {mvpPoints.toFixed(1)} pts
                           </p>
-                          <p className="font-mono text-[10px] text-slate-400 tabular-nums">
+                          <p className="font-mono text-[10px] text-[#64748B] tabular-nums">
                             {totalRuns} Runs · {totalWickets} Wkts · HS{" "}
                             {highestScore}
                           </p>
@@ -840,10 +850,10 @@ export function DashboardClient({
 
         {/* 4. UPCOMING MATCHES & FILTERABLE SCHEDULE */}
         <section className="broadcast-card p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
             <div className="flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-[#2563EB]" />
-              <h2 className="font-display text-base font-bold tracking-tight text-white">
+              <Calendar className="h-5 w-5 text-[#1D4ED8]" />
+              <h2 className="font-display text-base font-bold tracking-tight text-[#0F172A]">
                 Match Schedule &amp; Results
               </h2>
             </div>
@@ -910,7 +920,7 @@ export function DashboardClient({
                     setSelectedStatusFilter("ALL");
                     setSelectedDateFilter("");
                   }}
-                  className="text-xs font-semibold text-sky-400 hover:text-sky-300"
+                  className="text-xs font-semibold text-[#1D4ED8] hover:text-[#1D4ED8]"
                 >
                   Reset
                 </button>
@@ -920,7 +930,7 @@ export function DashboardClient({
 
           <div className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
             {filteredMatches.length === 0 ? (
-              <div className="col-span-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-800 p-8 text-xs text-slate-400">
+              <div className="col-span-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#E2E8F0] p-8 text-xs text-[#64748B]">
                 <Search className="h-4 w-4" />
                 <span>No fixtures match the active filters.</span>
               </div>
@@ -951,24 +961,24 @@ export function DashboardClient({
                     }}
                     className={`broadcast-panel flex flex-col justify-between p-4 text-left transition ${
                       isSelected
-                        ? "border-[#2563EB] ring-1 ring-[#2563EB]/60"
-                        : "hover:border-slate-600"
+                        ? "border-[#1D4ED8] ring-1 ring-[#1D4ED8]/60"
+                        : "hover:border-[#E2E8F0]"
                     }`}
                   >
                     <div className="w-full">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold text-slate-400">
+                        <span className="text-[11px] font-bold text-[#64748B]">
                           {m.title}
                         </span>
                         <span
                           className={`rounded-md px-2 py-0.5 text-[10px] font-black uppercase ${
                             m.status === "LIVE"
-                              ? "bg-[#F97316]/20 text-[#F97316]"
+                              ? "bg-[#EA580C]/20 text-[#EA580C]"
                               : m.status === "COMPLETED"
-                                ? "bg-[#10B981]/15 text-[#10B981]"
+                                ? "bg-[#059669]/15 text-[#059669]"
                                 : m.status === "TOSS"
-                                  ? "bg-[#F97316]/15 text-orange-300"
-                                  : "bg-[#2563EB]/20 text-blue-300"
+                                  ? "bg-[#EA580C]/15 text-[#EA580C]"
+                                  : "bg-[#1D4ED8]/20 text-[#1D4ED8]"
                           }`}
                         >
                           {m.status}
@@ -984,17 +994,17 @@ export function DashboardClient({
                                 backgroundColor: firstTeam?.primary_color || "#38BDF8",
                               }}
                             />
-                            <span className="truncate font-bold text-white">
+                            <span className="truncate font-bold text-[#0F172A]">
                               {firstTeam?.name || "Team 1"}
                             </span>
                             {hasStarted && (
-                              <span className="shrink-0 rounded bg-[#2563EB]/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-blue-300">
+                              <span className="shrink-0 rounded bg-[#1D4ED8]/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#1D4ED8]">
                                 INN 1
                               </span>
                             )}
                           </div>
                           {hasStarted && (
-                            <span className="shrink-0 font-mono text-xs font-bold text-slate-200 tabular-nums">
+                            <span className="shrink-0 font-mono text-xs font-bold text-[#0F172A] tabular-nums">
                               {m.innings1_runs}/{m.innings1_wickets} (
                               {formatOvers(m.innings1_balls)})
                             </span>
@@ -1006,20 +1016,20 @@ export function DashboardClient({
                             <span
                               className="h-2.5 w-2.5 shrink-0 rounded-full"
                               style={{
-                                backgroundColor: secondTeam?.primary_color || "#EF4444",
+                                backgroundColor: secondTeam?.primary_color || "#DC2626",
                               }}
                             />
-                            <span className="truncate font-bold text-white">
+                            <span className="truncate font-bold text-[#0F172A]">
                               {secondTeam?.name || "Team 2"}
                             </span>
                             {hasStarted && (
-                              <span className="shrink-0 rounded bg-[#F97316]/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-orange-300">
+                              <span className="shrink-0 rounded bg-[#EA580C]/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#EA580C]">
                                 INN 2
                               </span>
                             )}
                           </div>
                           {hasStarted && (m.innings2_balls > 0 || m.current_innings === 2) && (
-                            <span className="shrink-0 font-mono text-xs font-bold text-slate-200 tabular-nums">
+                            <span className="shrink-0 font-mono text-xs font-bold text-[#0F172A] tabular-nums">
                               {m.innings2_runs}/{m.innings2_wickets} (
                               {formatOvers(m.innings2_balls)})
                             </span>
@@ -1028,20 +1038,20 @@ export function DashboardClient({
                       </div>
                     </div>
 
-                    <div className="mt-4 w-full border-t border-slate-800/80 pt-2.5 text-[11px] text-slate-400">
+                    <div className="mt-4 w-full border-t border-[#E2E8F0] pt-2.5 text-[11px] text-[#64748B]">
                       {m.result_summary ? (
                         <div className="flex items-center justify-between gap-2">
-                          <p className="font-semibold text-emerald-300">
+                          <p className="font-semibold text-[#059669]">
                             {m.result_summary}
                           </p>
-                          <span className="shrink-0 font-semibold text-[#2563EB]">
+                          <span className="shrink-0 font-semibold text-[#1D4ED8]">
                             Scoreboard
                           </span>
                         </div>
                       ) : (
                         <div className="flex items-center justify-between gap-2">
                           <span className="inline-flex items-center gap-1 truncate">
-                            <MapPin className="h-3 w-3 shrink-0 text-sky-400" />
+                            <MapPin className="h-3 w-3 shrink-0 text-[#1D4ED8]" />
                             <span className="truncate">{m.venue}</span>
                           </span>
                           <span className="shrink-0 font-mono">

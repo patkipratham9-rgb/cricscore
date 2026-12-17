@@ -69,11 +69,11 @@ export function TossCoinWidget({
         : null;
 
   return (
-    <div className="rounded-xl border border-[#1F2937] bg-[#090D16] p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2937] pb-3">
+    <div className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
         <div className="flex items-center gap-2">
-          <Coins className="h-4 w-4 text-[#F97316]" />
-          <h3 className="font-display text-xs font-bold uppercase tracking-wider text-white">
+          <Coins className="h-4 w-4 text-[#EA580C]" />
+          <h3 className="font-display text-xs font-bold uppercase tracking-wider text-[#0F172A]">
             Official Match Toss Coin
           </h3>
         </div>
@@ -84,7 +84,7 @@ export function TossCoinWidget({
             setSwapped((s) => !s);
             setSettledFace(null);
           }}
-          className="inline-flex items-center gap-1.5 rounded-md border border-[#1F2937] bg-[#111827] px-2.5 py-1 text-[11px] font-semibold text-slate-300 transition hover:border-[#2563EB] hover:text-white disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-semibold text-[#334155] transition hover:border-[#1D4ED8] hover:text-[#0F172A] disabled:opacity-50"
         >
           <ArrowLeftRight className="h-3 w-3" />
           <span>Swap Heads / Tails</span>
@@ -97,8 +97,8 @@ export function TossCoinWidget({
           <div
             className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
               settledFace === "HEADS"
-                ? "border-[#F97316] bg-[#F97316]/15"
-                : "border-[#1F2937] bg-[#111827]"
+                ? "border-[#EA580C] bg-[#EA580C]/15"
+                : "border-[#E2E8F0] bg-[#FFFFFF]"
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -111,11 +111,11 @@ export function TossCoinWidget({
                   size="sm"
                 />
               )}
-              <span className="truncate text-xs font-bold text-white">
+              <span className="truncate text-xs font-bold text-[#0F172A]">
                 {headsTeam?.name || "Team A"}
               </span>
             </div>
-            <span className="shrink-0 rounded bg-[#F97316] px-2 py-0.5 font-mono text-[10px] font-black text-slate-950">
+            <span className="shrink-0 rounded bg-[#EA580C] px-2 py-0.5 font-mono text-[10px] font-black text-slate-950">
               HEADS
             </span>
           </div>
@@ -123,8 +123,8 @@ export function TossCoinWidget({
           <div
             className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
               settledFace === "TAILS"
-                ? "border-[#2563EB] bg-[#2563EB]/20"
-                : "border-[#1F2937] bg-[#111827]"
+                ? "border-[#1D4ED8] bg-[#1D4ED8]/20"
+                : "border-[#E2E8F0] bg-[#FFFFFF]"
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -137,11 +137,11 @@ export function TossCoinWidget({
                   size="sm"
                 />
               )}
-              <span className="truncate text-xs font-bold text-white">
+              <span className="truncate text-xs font-bold text-[#0F172A]">
                 {tailsTeam?.name || "Team B"}
               </span>
             </div>
-            <span className="shrink-0 rounded bg-[#2563EB] px-2 py-0.5 font-mono text-[10px] font-black text-white">
+            <span className="shrink-0 rounded bg-[#1D4ED8] px-2 py-0.5 font-mono text-[10px] font-black text-white">
               TAILS
             </span>
           </div>
@@ -187,13 +187,13 @@ export function TossCoinWidget({
                     "radial-gradient(circle at 30% 25%, #93C5FD 0%, #2563EB 52%, #1E3A8A 100%)",
                 }}
               >
-                <span className="font-mono text-[9px] font-black uppercase tracking-widest text-blue-100">
+                <span className="font-mono text-[9px] font-black uppercase tracking-widest text-[#1D4ED8]">
                   TAILS
                 </span>
-                <span className="font-display text-xl font-black tracking-tight text-white">
+                <span className="font-display text-xl font-black tracking-tight text-[#0F172A]">
                   {tailsTeam?.short_code || "T"}
                 </span>
-                <span className="font-mono text-[8px] font-bold uppercase tracking-widest text-blue-200/80">
+                <span className="font-mono text-[8px] font-bold uppercase tracking-widest text-[#1D4ED8]">
                   CRICSCORE
                 </span>
               </div>
@@ -207,7 +207,7 @@ export function TossCoinWidget({
             type="button"
             disabled={flipping}
             onClick={handleFlip}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#F97316] px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-950 shadow-glow-orange transition hover:bg-orange-400 active:scale-[0.98] disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#EA580C] px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-950 shadow-glow-orange transition hover:bg-[#EA580C] active:scale-[0.98] disabled:opacity-60"
           >
             {settledFace ? (
               <RotateCcw className="h-4 w-4" />
@@ -224,14 +224,14 @@ export function TossCoinWidget({
           </button>
 
           {settledFace && winningTeam ? (
-            <div className="flex items-center gap-2 rounded-lg border border-[#10B981]/60 bg-[#10B981]/15 px-3 py-2 text-xs font-bold text-emerald-200">
-              <Trophy className="h-4 w-4 shrink-0 text-[#10B981]" />
+            <div className="flex items-center gap-2 rounded-lg border border-[#059669]/60 bg-[#059669]/15 px-3 py-2 text-xs font-bold text-[#059669]">
+              <Trophy className="h-4 w-4 shrink-0 text-[#059669]" />
               <span>
-                {settledFace}: <strong className="text-white">{winningTeam.name}</strong> won the toss
+                {settledFace}: <strong className="text-[#0F172A]">{winningTeam.name}</strong> won the toss
               </span>
             </div>
           ) : (
-            <p className="text-center text-[11px] text-slate-400">
+            <p className="text-center text-[11px] text-[#64748B]">
               {flipping
                 ? "Waiting for coin call..."
                 : "Flip to auto-select the toss winner below."}

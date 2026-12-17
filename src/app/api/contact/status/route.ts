@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
     const ipLimit = await checkIpRateLimit(ip, "contact-status");
     if (ipLimit.blocked) {
       return NextResponse.json(
-        { error: "Too many lookup attempts. Please wait a few minutes and retry." },
+        { error: "Too many lookup attempts. Please wait a few minutes and try again." },
         { status: 429 }
       );
     }

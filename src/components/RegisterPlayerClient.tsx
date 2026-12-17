@@ -264,7 +264,7 @@ export function RegisterPlayerClient({
     setError(null);
 
     if (!turnstileToken) {
-      setError("Complete the human verification check before submitting.");
+      setError("Please complete the human verification check before submitting.");
       return;
     }
 
@@ -316,7 +316,7 @@ export function RegisterPlayerClient({
       setLookupRef(`REG-${out.registrationId}`);
       setLookupContact(contactEmail || contactPhone);
     } catch {
-      setError("Network error while submitting registration. Please retry.");
+      setError("Network error while submitting registration. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -342,7 +342,7 @@ export function RegisterPlayerClient({
   }
 
   return (
-    <div className="min-h-screen bg-[#090D16] text-slate-100">
+    <div className="min-h-screen bg-[#F4F6FA] text-[#0F172A]">
       <Navbar
         session={session}
         realtimeStatus={realtimeStatus}
@@ -361,14 +361,14 @@ export function RegisterPlayerClient({
         <section className="broadcast-card space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-[#F97316]/60 bg-[#F97316]/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#F97316]">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-[#EA580C]/60 bg-[#EA580C]/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
                 <Gavel className="h-3.5 w-3.5" />
                 Official Auction Pool Entry
               </span>
-              <h1 className="mt-2.5 font-display text-2xl font-bold text-white sm:text-3xl">
+              <h1 className="mt-2.5 font-display text-2xl font-bold text-[#0F172A] sm:text-3xl">
                 Player Auction Registration
               </h1>
-              <p className="mt-1.5 max-w-2xl text-sm text-slate-400">
+              <p className="mt-1.5 max-w-2xl text-sm text-[#64748B]">
                 Submit your player profile to enter the {tournamentName} auction
                 pool, or track your live approval and auction status using your
                 Reference ID.
@@ -379,14 +379,14 @@ export function RegisterPlayerClient({
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#1F2937] bg-[#090D16] p-1 sm:max-w-md">
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-1 sm:max-w-md">
             <button
               type="button"
               onClick={() => setPageView("register")}
               className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition ${
                 pageView === "register"
-                  ? "bg-[#2563EB] text-white shadow-glow"
-                  : "text-slate-300 hover:bg-[#111827] hover:text-white"
+                  ? "bg-[#1D4ED8] text-white shadow-glow"
+                  : "text-[#334155] hover:bg-[#EEF2F7] hover:text-[#0F172A]"
               }`}
             >
               <UserPlus className="h-3.5 w-3.5" />
@@ -397,8 +397,8 @@ export function RegisterPlayerClient({
               onClick={() => setPageView("status")}
               className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition ${
                 pageView === "status"
-                  ? "bg-[#2563EB] text-white shadow-glow"
-                  : "text-slate-300 hover:bg-[#111827] hover:text-white"
+                  ? "bg-[#1D4ED8] text-white shadow-glow"
+                  : "text-[#334155] hover:bg-[#EEF2F7] hover:text-[#0F172A]"
               }`}
             >
               <Search className="h-3.5 w-3.5" />
@@ -414,25 +414,25 @@ export function RegisterPlayerClient({
               onSubmit={handleStatusSubmit}
               className="broadcast-card space-y-4 p-6 lg:col-span-5"
             >
-              <div className="border-b border-[#1F2937] pb-3">
-                <h2 className="font-display text-base font-bold text-white">
+              <div className="border-b border-[#E2E8F0] pb-3">
+                <h2 className="font-display text-base font-bold text-[#0F172A]">
                   Track Registration &amp; Auction Status
                 </h2>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-[#64748B]">
                   Enter your Reference ID and the email or phone number you used
                   during registration.
                 </p>
               </div>
 
               {lookupError && (
-                <div className="flex items-start gap-2 rounded-xl border border-[#EF4444]/60 bg-[#EF4444]/15 p-3 text-xs text-red-200">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
+                <div className="flex items-start gap-2 rounded-xl border border-[#DC2626]/60 bg-[#DC2626]/15 p-3 text-xs text-[#DC2626]">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
                   <span>{lookupError}</span>
                 </div>
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#64748B]">
                   Reference ID
                 </label>
                 <input
@@ -445,7 +445,7 @@ export function RegisterPlayerClient({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#64748B]">
                   Registered Email or Phone
                 </label>
                 <input
@@ -474,12 +474,12 @@ export function RegisterPlayerClient({
             {/* Live Status Result Card */}
             <div className="broadcast-card p-6 lg:col-span-7">
               {!trackedPlayer ? (
-                <div className="flex h-full min-h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-[#1F2937] bg-[#090D16] p-8 text-center">
-                  <Search className="h-7 w-7 text-slate-500" />
-                  <p className="mt-3 text-sm font-bold text-white">
+                <div className="flex h-full min-h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] bg-[#EEF2F7] p-8 text-center">
+                  <Search className="h-7 w-7 text-[#64748B]" />
+                  <p className="mt-3 text-sm font-bold text-[#0F172A]">
                     Live Player Status Tracker
                   </p>
-                  <p className="mt-1 max-w-sm text-xs text-slate-400">
+                  <p className="mt-1 max-w-sm text-xs text-[#64748B]">
                     Check whether your profile is pending review, approved with a
                     base price, currently on the auction block, or sold to a team.
                     Updates automatically in real time.
@@ -503,7 +503,7 @@ export function RegisterPlayerClient({
 
                 return (
                   <div className="space-y-5">
-                    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1F2937] pb-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4">
                       <div className="flex items-center gap-4">
                         <PlayerAvatar
                           name={trackedPlayer.name}
@@ -511,22 +511,22 @@ export function RegisterPlayerClient({
                           size="lg"
                           accentColor={
                             isSold
-                              ? "#10B981"
+                              ? "#059669"
                               : isRejected
-                                ? "#EF4444"
+                                ? "#DC2626"
                                 : isOnBlock
-                                  ? "#F97316"
-                                  : "#2563EB"
+                                  ? "#EA580C"
+                                  : "#1D4ED8"
                           }
                         />
                         <div>
-                          <p className="font-mono text-xs font-bold text-[#2563EB]">
+                          <p className="font-mono text-xs font-bold text-[#1D4ED8]">
                             {trackedPlayer.reference_id}
                           </p>
-                          <h3 className="font-display text-xl font-bold text-white">
+                          <h3 className="font-display text-xl font-bold text-[#0F172A]">
                             {trackedPlayer.name}
                           </h3>
-                          <p className="text-xs text-slate-400">
+                          <p className="text-xs text-[#64748B]">
                             {trackedPlayer.role.replace("_", " ")}
                             {trackedPlayer.jersey_number !== null
                               ? ` · Jersey #${trackedPlayer.jersey_number}`
@@ -539,16 +539,16 @@ export function RegisterPlayerClient({
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1 text-xs font-black uppercase tracking-wider ${
                           isSold
-                            ? "border-[#10B981]/60 bg-[#10B981]/15 text-[#10B981]"
+                            ? "border-[#059669]/60 bg-[#059669]/15 text-[#059669]"
                             : isRejected
-                              ? "border-[#EF4444]/60 bg-[#EF4444]/15 text-red-300"
+                              ? "border-[#DC2626]/60 bg-[#DC2626]/15 text-[#DC2626]"
                               : isOnBlock
-                                ? "border-[#F97316]/60 bg-[#F97316]/15 text-[#F97316]"
+                                ? "border-[#EA580C]/60 bg-[#EA580C]/15 text-[#EA580C]"
                                 : isUnsold
-                                  ? "border-slate-600 bg-slate-800 text-slate-300"
+                                  ? "border-[#E2E8F0] bg-[#EEF2F7] text-[#334155]"
                                   : isApproved
-                                    ? "border-[#2563EB]/60 bg-[#2563EB]/20 text-blue-200"
-                                    : "border-[#F97316]/50 bg-[#F97316]/10 text-orange-300"
+                                    ? "border-[#1D4ED8]/60 bg-[#1D4ED8]/20 text-[#1D4ED8]"
+                                    : "border-[#EA580C]/50 bg-[#EA580C]/10 text-[#EA580C]"
                         }`}
                       >
                         {isSold ? (
@@ -594,10 +594,10 @@ export function RegisterPlayerClient({
                               key={s.step}
                               className={`rounded-lg border px-3 py-2 text-center ${
                                 current
-                                  ? "border-[#2563EB] bg-[#2563EB]/20 text-white"
+                                  ? "border-[#1D4ED8] bg-[#1D4ED8]/20 text-[#0F172A]"
                                   : done
-                                    ? "border-[#10B981]/50 bg-[#10B981]/10 text-[#10B981]"
-                                    : "border-[#1F2937] bg-[#090D16] text-slate-500"
+                                    ? "border-[#059669]/50 bg-[#059669]/10 text-[#059669]"
+                                    : "border-[#E2E8F0] bg-[#EEF2F7] text-[#64748B]"
                               }`}
                             >
                               <p className="font-mono text-[10px] font-bold">
@@ -609,7 +609,7 @@ export function RegisterPlayerClient({
                         })}
                       </div>
                     ) : (
-                      <div className="rounded-xl border border-[#EF4444]/50 bg-[#EF4444]/10 p-4 text-xs text-red-200">
+                      <div className="rounded-xl border border-[#DC2626]/50 bg-[#DC2626]/10 p-4 text-xs text-[#DC2626]">
                         Your registration was not approved for this tournament auction pool. Contact the tournament desk on{" "}
                         <Link href="/contact" className="font-bold underline">
                           /contact
@@ -620,26 +620,26 @@ export function RegisterPlayerClient({
 
                     {/* Auction / Team Assignment Details */}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-[#1F2937] bg-[#090D16] p-4">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      <div className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-4">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                           Assigned Base Price
                         </p>
-                        <p className="mt-1 font-mono text-lg font-extrabold text-white tabular-nums">
+                        <p className="mt-1 font-mono text-lg font-extrabold text-[#0F172A] tabular-nums">
                           {trackedPlayer.base_price > 0
                             ? formatCurrencyINR(trackedPlayer.base_price)
                             : "Pending Admin"}
                         </p>
                       </div>
 
-                      <div className="rounded-xl border border-[#1F2937] bg-[#090D16] p-4">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      <div className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-4">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                           {isSold
                             ? "Final Sold Price"
                             : isOnBlock
                               ? "Live Highest Bid"
                               : "Auction Pool Status"}
                         </p>
-                        <p className="mt-1 font-mono text-lg font-extrabold text-[#10B981] tabular-nums">
+                        <p className="mt-1 font-mono text-lg font-extrabold text-[#059669] tabular-nums">
                           {isSold
                             ? formatCurrencyINR(trackedPlayer.sold_price)
                             : isOnBlock
@@ -657,7 +657,7 @@ export function RegisterPlayerClient({
                     </div>
 
                     {isSold && trackedPlayer.team && (
-                      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#10B981]/50 bg-[#10B981]/10 p-4">
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#059669]/50 bg-[#059669]/10 p-4">
                         <div className="flex items-center gap-3">
                           <TeamLogo
                             name={trackedPlayer.team.name}
@@ -667,22 +667,22 @@ export function RegisterPlayerClient({
                             size="md"
                           />
                           <div>
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#10B981]">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#059669]">
                               Acquired Franchise
                             </p>
-                            <p className="font-display text-base font-bold text-white">
+                            <p className="font-display text-base font-bold text-[#0F172A]">
                               {trackedPlayer.team.name} ({trackedPlayer.team.short_code})
                             </p>
                           </div>
                         </div>
-                        <span className="font-mono text-sm font-black text-[#10B981] tabular-nums">
+                        <span className="font-mono text-sm font-black text-[#059669] tabular-nums">
                           {formatCurrencyINR(trackedPlayer.sold_price)}
                         </span>
                       </div>
                     )}
 
                     {isOnBlock && trackedPlayer.leading_team && (
-                      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#F97316]/50 bg-[#F97316]/10 p-4">
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#EA580C]/50 bg-[#EA580C]/10 p-4">
                         <div className="flex items-center gap-3">
                           <TeamLogo
                             name={trackedPlayer.leading_team.name}
@@ -692,10 +692,10 @@ export function RegisterPlayerClient({
                             size="md"
                           />
                           <div>
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#F97316]">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#EA580C]">
                               Currently Leading Bid
                             </p>
-                            <p className="font-display text-base font-bold text-white">
+                            <p className="font-display text-base font-bold text-[#0F172A]">
                               {trackedPlayer.leading_team.name}
                             </p>
                           </div>
@@ -717,30 +717,30 @@ export function RegisterPlayerClient({
                 name={submitted.name}
                 photoUrl={submitted.photoUrl}
                 size="xl"
-                accentColor="#10B981"
+                accentColor="#059669"
               />
               <div className="space-y-2.5">
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-[#10B981]/60 bg-[#10B981]/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#10B981]">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-[#059669]/60 bg-[#059669]/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#059669]">
                   <CheckCircle2 className="h-4 w-4" />
                   Registration Submitted · Pending Admin Review
                 </span>
-                <h2 className="font-display text-2xl font-bold text-white">
+                <h2 className="font-display text-2xl font-bold text-[#0F172A]">
                   {submitted.name}
                 </h2>
-                <p className="text-sm text-slate-300">
+                <p className="text-sm text-[#334155]">
                   Reference ID:{" "}
-                  <code className="rounded bg-[#090D16] px-2 py-0.5 font-mono text-xs font-bold text-[#2563EB]">
+                  <code className="rounded bg-[#EEF2F7] px-2 py-0.5 font-mono text-xs font-bold text-[#1D4ED8]">
                     REG-{submitted.registrationId}
                   </code>{" "}
                   · Role:{" "}
-                  <strong className="text-white">
+                  <strong className="text-[#0F172A]">
                     {submitted.role.replace("_", " ")}
                   </strong>
                 </p>
-                <p className="max-w-xl text-xs leading-relaxed text-slate-400">
+                <p className="max-w-xl text-xs leading-relaxed text-[#64748B]">
                   Save your Reference ID. You can check your approval status,
                   assigned base price, and live auction result anytime under{" "}
-                  <strong className="text-slate-200">Check Status</strong>.
+                  <strong className="text-[#0F172A]">Check Status</strong>.
                 </p>
                 <div className="flex flex-wrap items-center gap-3 pt-2">
                   <button
@@ -779,8 +779,8 @@ export function RegisterPlayerClient({
               className="broadcast-card space-y-5 p-6 lg:col-span-8"
             >
               {error && (
-                <div className="flex items-start gap-2 rounded-xl border border-[#EF4444]/60 bg-[#EF4444]/15 p-3.5 text-xs text-red-200">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
+                <div className="flex items-start gap-2 rounded-xl border border-[#DC2626]/60 bg-[#DC2626]/15 p-3.5 text-xs text-[#DC2626]">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
                   <span>{error}</span>
                 </div>
               )}
@@ -805,7 +805,7 @@ export function RegisterPlayerClient({
 
               {/* Photo Drag-and-Drop Uploader */}
               <div className="space-y-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                   Player Headshot Photo (JPG, PNG, or WebP · Max 5 MB)
                 </label>
                 <div
@@ -817,8 +817,8 @@ export function RegisterPlayerClient({
                   onDrop={handleDrop}
                   className={`flex flex-col items-center justify-between gap-4 rounded-xl border-2 border-dashed p-4 transition sm:flex-row ${
                     dragActive
-                      ? "border-[#2563EB] bg-[#2563EB]/10"
-                      : "border-[#1F2937] bg-[#090D16]"
+                      ? "border-[#1D4ED8] bg-[#1D4ED8]/10"
+                      : "border-[#E2E8F0] bg-[#EEF2F7]"
                   }`}
                 >
                   <div className="flex items-center gap-4">
@@ -826,22 +826,22 @@ export function RegisterPlayerClient({
                       name={name || "Your Name"}
                       photoUrl={photoUrl}
                       size="lg"
-                      accentColor="#2563EB"
+                      accentColor="#1D4ED8"
                     />
                     <div className="space-y-1">
-                      <p className="text-sm font-bold text-white">
+                      <p className="text-sm font-bold text-[#0F172A]">
                         {photoUploading
                           ? "Uploading player photo..."
                           : photoUrl
                             ? "Photo uploaded and ready"
                             : "Drag and drop a headshot here"}
                       </p>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-[#64748B]">
                         Displayed on the Live Auction stage, Broadcast Hub, and
                         Franchise Squad cards.
                       </p>
                       {photoError && (
-                        <p className="text-xs font-semibold text-[#EF4444]">
+                        <p className="text-xs font-semibold text-[#DC2626]">
                           {photoError}
                         </p>
                       )}
@@ -886,7 +886,7 @@ export function RegisterPlayerClient({
               {/* Personal & Contact Info */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#64748B]">
                     Full Name *
                   </label>
                   <input
@@ -900,7 +900,7 @@ export function RegisterPlayerClient({
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#64748B]">
                     Nationality
                   </label>
                   <input
@@ -914,7 +914,7 @@ export function RegisterPlayerClient({
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#64748B]">
                     Date of Birth
                   </label>
                   <input
@@ -929,7 +929,7 @@ export function RegisterPlayerClient({
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#64748B]">
                     Age
                   </label>
                   <input
@@ -943,7 +943,7 @@ export function RegisterPlayerClient({
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#64748B]">
                     Preferred Jersey #
                   </label>
                   <input
@@ -960,7 +960,7 @@ export function RegisterPlayerClient({
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#64748B]">
                     Contact Phone *
                   </label>
                   <input
@@ -973,7 +973,7 @@ export function RegisterPlayerClient({
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#64748B]">
                     Contact Email *
                   </label>
                   <input
@@ -990,7 +990,7 @@ export function RegisterPlayerClient({
               {/* Cricket Role & Styles */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#64748B]">
                     Playing Role *
                   </label>
                   <select
@@ -1006,7 +1006,7 @@ export function RegisterPlayerClient({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#64748B]">
                     Batting Style *
                   </label>
                   <select
@@ -1022,7 +1022,7 @@ export function RegisterPlayerClient({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#64748B]">
                     Bowling Style *
                   </label>
                   <select
@@ -1041,7 +1041,7 @@ export function RegisterPlayerClient({
 
               {/* Career Stats / Bio Summary */}
               <div>
-                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#64748B]">
                   Career Stats &amp; Playing Profile *
                 </label>
                 <textarea
@@ -1079,29 +1079,29 @@ export function RegisterPlayerClient({
             {/* Right Column: Live Broadcast Card Preview & Approval Flow */}
             <aside className="space-y-4 lg:col-span-4">
               <div className="broadcast-card p-5 space-y-4">
-                <div className="flex items-center justify-between border-b border-[#1F2937] pb-3">
-                  <h2 className="font-display text-sm font-bold uppercase tracking-wider text-white">
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+                  <h2 className="font-display text-sm font-bold uppercase tracking-wider text-[#0F172A]">
                     Auction Stage Card Preview
                   </h2>
-                  <ImagePlus className="h-4 w-4 text-[#2563EB]" />
+                  <ImagePlus className="h-4 w-4 text-[#1D4ED8]" />
                 </div>
 
-                <div className="rounded-xl border border-[#1F2937] bg-[#090D16] p-4 space-y-3">
+                <div className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-4 space-y-3">
                   <div className="flex items-center gap-3.5">
                     <PlayerAvatar
                       name={name || "Your Name"}
                       photoUrl={photoUrl}
                       size="lg"
-                      accentColor="#F97316"
+                      accentColor="#EA580C"
                     />
                     <div className="min-w-0">
-                      <span className="inline-block rounded border border-[#2563EB]/50 bg-[#2563EB]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-300">
+                      <span className="inline-block rounded border border-[#1D4ED8]/50 bg-[#1D4ED8]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1D4ED8]">
                         {ROLE_OPTIONS.find((r) => r.value === role)?.label}
                       </span>
-                      <p className="mt-1 truncate font-display text-lg font-bold text-white">
+                      <p className="mt-1 truncate font-display text-lg font-bold text-[#0F172A]">
                         {name.trim() || "Player Full Name"}
                       </p>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-[#64748B]">
                         {nationality || "India"}
                         {age ? ` · Age ${age}` : ""}
                         {jerseyNumber ? ` · #${jerseyNumber}` : ""}
@@ -1109,51 +1109,51 @@ export function RegisterPlayerClient({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 border-t border-[#1F2937] pt-3 text-[11px]">
-                    <div className="rounded-lg bg-[#111827] p-2">
-                      <span className="block text-[10px] uppercase text-slate-500">
+                  <div className="grid grid-cols-2 gap-2 border-t border-[#E2E8F0] pt-3 text-[11px]">
+                    <div className="rounded-lg bg-[#FFFFFF] p-2">
+                      <span className="block text-[10px] uppercase text-[#64748B]">
                         Batting
                       </span>
-                      <span className="font-semibold text-slate-200">
+                      <span className="font-semibold text-[#0F172A]">
                         {battingStyle}
                       </span>
                     </div>
-                    <div className="rounded-lg bg-[#111827] p-2">
-                      <span className="block text-[10px] uppercase text-slate-500">
+                    <div className="rounded-lg bg-[#FFFFFF] p-2">
+                      <span className="block text-[10px] uppercase text-[#64748B]">
                         Bowling
                       </span>
-                      <span className="font-semibold text-slate-200">
+                      <span className="font-semibold text-[#0F172A]">
                         {bowlingStyle}
                       </span>
                     </div>
                   </div>
 
-                  <p className="text-xs leading-relaxed text-slate-400">
+                  <p className="text-xs leading-relaxed text-[#64748B]">
                     {statsSummary.trim() ||
                       "Your career highlights and club stats will appear here for team scouts and auctioneers."}
                   </p>
                 </div>
               </div>
 
-              <div className="broadcast-card p-5 space-y-3 text-xs text-slate-300">
-                <h2 className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wider text-white">
-                  <ShieldCheck className="h-4 w-4 text-[#10B981]" />
+              <div className="broadcast-card p-5 space-y-3 text-xs text-[#334155]">
+                <h2 className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wider text-[#0F172A]">
+                  <ShieldCheck className="h-4 w-4 text-[#059669]" />
                   Approval Workflow
                 </h2>
-                <ol className="list-decimal space-y-2 pl-4 text-slate-400">
+                <ol className="list-decimal space-y-2 pl-4 text-[#64748B]">
                   <li>
                     Registration enters the Admin queue as{" "}
-                    <strong className="text-slate-200">PENDING</strong> in the{" "}
-                    <strong className="text-slate-200">POOL</strong>.
+                    <strong className="text-[#0F172A]">PENDING</strong> in the{" "}
+                    <strong className="text-[#0F172A]">POOL</strong>.
                   </li>
                   <li>
                     Tournament administrators verify details, review your photo,
                     and assign your official auction{" "}
-                    <strong className="text-slate-200">base price</strong>.
+                    <strong className="text-[#0F172A]">base price</strong>.
                   </li>
                   <li>
                     Once marked{" "}
-                    <strong className="text-[#10B981]">APPROVED</strong>, you
+                    <strong className="text-[#059669]">APPROVED</strong>, you
                     appear automatically in the Live Auction Controller pool.
                   </li>
                 </ol>

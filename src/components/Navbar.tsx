@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   ChevronRight,
+  Database,
   Gavel,
   LayoutDashboard,
   LogIn,
@@ -32,7 +33,7 @@ interface NavbarProps {
 export function Navbar({
   session,
   realtimeStatus = "sse-live",
-  tournamentName = "Cricscore",
+  tournamentName = "CricScore",
 }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -71,23 +72,25 @@ export function Navbar({
     router.refresh();
   }
 
-  // Only render navigation links relevant & accessible to the current user's role
   const navItems = [
     {
       href: "/dashboard",
       label: "Broadcast Hub",
+      shortLabel: "Hub",
       icon: LayoutDashboard,
       visible: true,
     },
     {
       href: "/register-player",
       label: "Register for Auction",
+      shortLabel: "Register",
       icon: UserPlus,
       visible: true,
     },
     {
       href: "/team",
       label: "Team Portal",
+      shortLabel: "Team",
       icon: Users,
       visible: Boolean(
         session && (session.role === "TEAM" || session.role === "ADMIN")
@@ -96,6 +99,7 @@ export function Navbar({
     {
       href: "/controller",
       label: "Match Controller",
+      shortLabel: "Scorer",
       icon: Activity,
       visible: Boolean(
         session && (session.role === "CONTROLLER" || session.role === "ADMIN")
@@ -104,6 +108,7 @@ export function Navbar({
     {
       href: "/auction",
       label: "Live Auction",
+      shortLabel: "Auction",
       icon: Gavel,
       visible: Boolean(
         session && (session.role === "CONTROLLER" || session.role === "ADMIN")
@@ -112,179 +117,160 @@ export function Navbar({
     {
       href: "/admin",
       label: "Admin Command",
+      shortLabel: "Admin",
       icon: ShieldCheck,
+      visible: Boolean(session && session.role === "ADMIN"),
+    },
+    {
+      href: "/admin/database",
+      label: "Database Inspector",
+      shortLabel: "Database",
+      icon: Database,
       visible: Boolean(session && session.role === "ADMIN"),
     },
     {
       href: "/contact",
       label: "Contact",
+      shortLabel: "Contact",
       icon: Mail,
       visible: !session || session.role === "USER" || session.role === "TEAM",
     },
   ].filter((item) => item.visible);
 
   const roleBadgeColor: Record<string, string> = {
-    ADMIN: "border-[#F97316]/60 bg-[#F97316]/15 text-orange-300",
-    TEAM: "border-[#2563EB]/60 bg-[#2563EB]/20 text-blue-300",
-    CONTROLLER: "border-[#10B981]/60 bg-[#10B981]/15 text-emerald-300",
-    USER: "border-[#1F2937] bg-[#111827] text-slate-300",
+    ADMIN: "border-[#EA580C]/40 bg-[#EA580C]/10 text-[#EA580C]",
+    TEAM: "border-[#1D4ED8]/40 bg-[#1D4ED8]/10 text-[#1D4ED8]",
+    CONTROLLER: "border-[#059669]/40 bg-[#059669]/10 text-[#059669]",
+    USER: "border-[#E2E8F0] bg-[#EEF2F7] text-[#64748B]",
   };
 
   return (
     <header
       ref={menuContainerRef}
-      className="sticky top-0 z-40 border-b border-[#1F2937] bg-[#090D16]/95 backdrop-blur-xl shadow-lg shadow-black/40"
+      className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-[#FFFFFF]/95 backdrop-blur-xl shadow-[0_2px_12px_rgba(15,23,42,0.06)]"
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        {/* Top-Left: Collapsible Menu Button + Clickable Brand Logo */}
-        <div className="relative flex min-w-0 items-center gap-3">
-          {/* Unified Menu Toggle Button (Top-Left on Desktop & Mobile) */}
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+        {/* Left: Mobile/Tablet Menu Button + Clickable Brand Logo */}
+        <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={menuOpen}
-            aria-controls="main-nav-menu"
+            aria-controls="mobile-nav-drawer"
             onClick={() => setMenuOpen((v) => !v)}
-            className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-bold transition ${
+            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition lg:hidden ${
               menuOpen
-                ? "border-[#2563EB] bg-[#2563EB]/20 text-white shadow-glow"
-                : "border-[#1F2937] bg-[#111827] text-slate-200 hover:border-[#2563EB] hover:text-white"
+                ? "border-[#1D4ED8] bg-[#1D4ED8] text-white shadow-glow"
+                : "border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A] hover:border-[#1D4ED8] hover:bg-[#EEF2F7]"
             }`}
           >
             {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             <span className="hidden sm:inline">Menu</span>
           </button>
 
-          {/* Desktop Left-Aligned Dropdown Menu Panel */}
-          {menuOpen && (
-            <div
-              id="main-nav-menu"
-              className="hidden md:block absolute left-0 top-12 z-50 w-72 rounded-xl border border-[#1F2937] bg-[#0B1120] p-2.5 shadow-2xl shadow-black/70"
-            >
-              <p className="px-2.5 pb-2 pt-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                Navigation Menu
-              </p>
-              <nav aria-label="Main navigation" className="space-y-1">
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  const active = pathname === item.href;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMenuOpen(false)}
-                      className={`flex items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition ${
-                        active
-                          ? "border border-[#2563EB] bg-[#2563EB]/20 text-white shadow-glow"
-                          : "border border-transparent text-slate-300 hover:border-[#1F2937] hover:bg-[#111827] hover:text-white"
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Icon
-                          className={`h-4 w-4 ${
-                            active ? "text-[#2563EB]" : "text-slate-400"
-                          }`}
-                        />
-                        <span>{item.label}</span>
-                      </span>
-                      <ChevronRight
-                        className={`h-3.5 w-3.5 ${
-                          active ? "text-[#2563EB]" : "text-slate-600"
-                        }`}
-                      />
-                    </Link>
-                  );
-                })}
-              </nav>
-            </div>
-          )}
-
-          {/* Clickable Brand Logo */}
           <Link
             href="/dashboard"
-            aria-label="Cricscore Home"
+            aria-label="CricScore Home"
             className="group flex min-w-0 items-center gap-2.5"
           >
-            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-[#1F2937] bg-[#0B121E] shadow-glow transition group-hover:border-[#2563EB]/70">
+            <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] shadow-[0_2px_8px_rgba(15,23,42,0.06)] transition group-hover:border-[#1D4ED8]/60">
               <Image
                 src="/images/cricscore-mark.webp"
-                alt="Cricscore Logo"
-                width={40}
-                height={40}
+                alt="CricScore Logo"
+                width={36}
+                height={36}
                 priority
                 className="h-full w-full object-cover"
               />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="truncate font-display text-sm font-bold tracking-wider text-white sm:text-base">
+                <span className="truncate font-display text-sm font-bold tracking-tight text-[#0F172A] sm:text-base">
                   {tournamentName}
                 </span>
-                <span className="hidden shrink-0 items-center gap-1 rounded-md border border-[#10B981]/70 bg-[#10B981]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#10B981] shadow-glow-emerald sm:inline-flex">
-                  <Radio className="h-3 w-3 animate-pulse text-[#10B981]" />
+                <span className="hidden shrink-0 items-center gap-1 rounded-md border border-[#059669]/35 bg-[#059669]/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#059669] sm:inline-flex">
+                  <Radio className="h-2.5 w-2.5 animate-pulse text-[#059669]" />
                   {realtimeStatus === "sse-live" ? "REALTIME" : "SYNC"}
                 </span>
               </div>
-              <p className="truncate text-[11px] font-medium text-slate-400">
+              <p className="hidden truncate text-[10px] font-medium text-[#64748B] xl:block">
                 Premier Stage • Every Ball on the Page • Bid &amp; Engage
               </p>
             </div>
           </Link>
         </div>
 
-        {/* Right Controls: Account & Auth */}
-        <div className="flex shrink-0 items-center gap-2.5">
-          <div className="hidden items-center gap-2.5 md:flex">
-            {session ? (
-              <>
-                <div className="text-right">
-                  <p className="text-xs font-semibold text-white">
-                    {session.displayName}
-                  </p>
-                  <div className="flex items-center justify-end gap-1.5">
-                    <span
-                      className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                        roleBadgeColor[session.role] || roleBadgeColor.USER
-                      }`}
-                    >
-                      {session.role}
-                      {session.role === "ADMIN" && session.twoFactorVerified
-                        ? " · 2FA"
-                        : ""}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#1F2937] bg-[#111827] px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-[#EF4444]/60 hover:bg-[#EF4444]/15 hover:text-red-200"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span>Sign Out</span>
-                </button>
-              </>
-            ) : (
+        {/* Center: Minimal Text-Only Desktop Navigation */}
+        <nav
+          aria-label="Primary navigation"
+          className="hidden items-center gap-1 lg:flex"
+        >
+          {navItems.map((item) => {
+            const active = pathname === item.href;
+            return (
               <Link
-                href="/login"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3.5 py-1.5 text-xs font-bold text-white shadow-glow transition hover:bg-blue-500 sm:text-sm"
+                key={item.href}
+                href={item.href}
+                title={item.label}
+                className={`relative rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+                  active
+                    ? "bg-[#1D4ED8]/10 text-[#1D4ED8]"
+                    : "text-[#64748B] hover:bg-[#EEF2F7] hover:text-[#0F172A]"
+                }`}
               >
-                <LogIn className="h-4 w-4" />
-                <span>Sign In</span>
+                {item.shortLabel}
               </Link>
-            )}
-          </div>
+            );
+          })}
+        </nav>
+
+        {/* Right: Account Identity & Sign In / Sign Out */}
+        <div className="flex shrink-0 items-center gap-2">
+          {session ? (
+            <div className="flex items-center gap-2">
+              <div className="hidden text-right sm:block">
+                <p className="max-w-[130px] truncate text-xs font-semibold text-[#0F172A]">
+                  {session.displayName}
+                </p>
+                <span
+                  className={`inline-block rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                    roleBadgeColor[session.role] || roleBadgeColor.USER
+                  }`}
+                >
+                  {session.role}
+                  {session.role === "ADMIN" && session.twoFactorVerified ? " · 2FA" : ""}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition hover:border-[#DC2626]/50 hover:bg-[#DC2626]/10 hover:text-[#DC2626]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-bold text-white shadow-glow transition hover:bg-[#1E40AF]"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              <span>Sign In</span>
+            </Link>
+          )}
         </div>
       </div>
 
-      {/* Mobile Full-Width Navigation Drawer */}
+      {/* Mobile & Tablet Navigation Drawer */}
       {menuOpen && (
         <div
           id="mobile-nav-drawer"
-          className="border-t border-[#1F2937] bg-[#0B1120] px-4 py-4 md:hidden"
+          className="border-t border-[#E2E8F0] bg-[#FFFFFF] px-4 py-4 shadow-[0_12px_28px_rgba(15,23,42,0.1)] lg:hidden"
         >
-          <div className="mb-3 flex items-center justify-between">
-            <span className="inline-flex items-center gap-1 rounded-md border border-[#10B981]/70 bg-[#10B981]/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#10B981]">
-              <Radio className="h-3 w-3 animate-pulse text-[#10B981]" />
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#059669]/40 bg-[#059669]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#059669]">
+              <Radio className="h-3 w-3 animate-pulse text-[#059669]" />
               {realtimeStatus === "sse-live" ? "REALTIME" : "SYNC"}
             </span>
             {session && (
@@ -298,7 +284,7 @@ export function Navbar({
             )}
           </div>
 
-          <nav aria-label="Mobile navigation" className="space-y-1.5">
+          <nav aria-label="Mobile navigation" className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href;
@@ -309,23 +295,23 @@ export function Navbar({
                   onClick={() => setMenuOpen(false)}
                   className={`flex items-center justify-between gap-2.5 rounded-lg px-3.5 py-2.5 text-sm font-semibold transition ${
                     active
-                      ? "border border-[#2563EB] bg-[#2563EB]/20 text-white"
-                      : "border border-transparent text-slate-300 hover:bg-[#111827] hover:text-white"
+                      ? "border border-[#1D4ED8]/30 bg-[#1D4ED8]/10 text-[#1D4ED8]"
+                      : "border border-[#E2E8F0] bg-[#F4F6FA] text-[#0F172A] hover:bg-[#EEF2F7]"
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
                     <Icon
-                      className={`h-4 w-4 ${active ? "text-[#2563EB]" : "text-slate-400"}`}
+                      className={`h-4 w-4 ${active ? "text-[#1D4ED8]" : "text-[#64748B]"}`}
                     />
                     <span>{item.label}</span>
                   </span>
-                  <ChevronRight className="h-4 w-4 text-slate-600" />
+                  <ChevronRight className="h-4 w-4 text-[#64748B]" />
                 </Link>
               );
             })}
           </nav>
 
-          <div className="mt-4 border-t border-[#1F2937] pt-3.5">
+          <div className="mt-4 border-t border-[#E2E8F0] pt-3.5">
             {session ? (
               <button
                 type="button"

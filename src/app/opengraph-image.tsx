@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
-export const alt = "Cricscore: Live Tournament, Scoring & Franchise Auction";
+export const alt = "CricScore: Live Tournament, Scoring & Franchise Auction";
 export const size = {
   width: 1200,
   height: 630,
@@ -51,7 +51,7 @@ export default function OpenGraphImage() {
             </div>
             <div style={{ display: "flex", flexDirection: "column" }}>
               <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: 2 }}>
-                Cricscore
+                CricScore
               </span>
               <span style={{ fontSize: 16, color: "#94A3B8" }}>
                 FLOODLIGHT ARENA BROADCAST

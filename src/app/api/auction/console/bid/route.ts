@@ -62,7 +62,7 @@ export async function DELETE(request: NextRequest) {
     const playerId = request.nextUrl.searchParams.get("playerId");
     if (!playerId) {
       return NextResponse.json(
-        { error: "playerId query param is required." },
+        { error: "Player ID query parameter is required." },
         { status: 400 }
       );
     }

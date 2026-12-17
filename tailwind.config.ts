@@ -11,13 +11,16 @@ const config: Config = {
     extend: {
       colors: {
         arena: {
-          bg: "#090D16",
-          card: "#111827",
-          border: "#1F2937",
-          blue: "#2563EB",
-          orange: "#F97316",
-          emerald: "#10B981",
-          crimson: "#EF4444",
+          bg: "#F4F6FA",
+          card: "#FFFFFF",
+          well: "#EEF2F7",
+          border: "#E2E8F0",
+          blue: "#1D4ED8",
+          orange: "#EA580C",
+          emerald: "#059669",
+          crimson: "#DC2626",
+          ink: "#0F172A",
+          muted: "#64748B",
         },
       },
       fontFamily: {
@@ -38,11 +41,12 @@ const config: Config = {
         ],
       },
       boxShadow: {
-        glow: "0 0 28px -6px rgba(37, 99, 235, 0.45)",
-        "glow-orange": "0 0 28px -5px rgba(249, 115, 22, 0.5)",
-        "glow-emerald": "0 0 28px -5px rgba(16, 185, 129, 0.45)",
-        "glow-crimson": "0 0 28px -5px rgba(239, 68, 68, 0.5)",
-        "glow-live": "0 0 26px -4px rgba(249, 115, 22, 0.55)",
+        card: "0 2px 12px rgba(15, 23, 42, 0.06)",
+        glow: "0 4px 16px -4px rgba(29, 78, 216, 0.30)",
+        "glow-orange": "0 4px 16px -4px rgba(234, 88, 12, 0.32)",
+        "glow-emerald": "0 4px 16px -4px rgba(5, 150, 105, 0.28)",
+        "glow-crimson": "0 4px 16px -4px rgba(220, 38, 38, 0.30)",
+        "glow-live": "0 4px 16px -4px rgba(234, 88, 12, 0.36)",
       },
       animation: {
         "pulse-slow": "pulse 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite",

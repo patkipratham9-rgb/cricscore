@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
         ok: true,
         ticketCode: saved.ticket_code,
         createdAt: saved.created_at,
-        message: "Your inquiry has been logged with the Cricscore Tournament Desk.",
+        message: "Your inquiry has been logged with the CricScore Tournament Desk.",
       },
       { status: 201 }
     );

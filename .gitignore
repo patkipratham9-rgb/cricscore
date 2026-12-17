@@ -38,3 +38,7 @@ pnpm-debug.log*
 skills-lock.json
 hackfest/
 DevOps/
+
+# Generated walkthrough PDFs (keep local, never upload to GitHub)
+docs/*.pdf
+*.pdf

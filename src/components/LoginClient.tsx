@@ -7,6 +7,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
+  Eye,
+  EyeOff,
   KeyRound,
   Lock,
   ShieldCheck,
@@ -49,6 +51,8 @@ function LoginFormContent() {
   const [setupSecret, setSetupSecret] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showRegPassword, setShowRegPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
@@ -85,7 +89,7 @@ function LoginFormContent() {
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data.error || "Sign in failed.");
+        setError(data.error || "Sign-in failed.");
         setTurnstileReset((v) => v + 1);
         return;
       }
@@ -183,12 +187,12 @@ function LoginFormContent() {
         <div className="mb-6 flex items-center justify-between">
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 transition hover:text-sky-300"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] transition hover:text-[#1D4ED8]"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Back to Live Broadcast</span>
           </Link>
-          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#10B981]/40 bg-[#10B981]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#10B981]">
+          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#059669]/40 bg-[#059669]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#059669]">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
             <span>Hardened Auth · 2FA</span>
           </span>
@@ -199,12 +203,12 @@ function LoginFormContent() {
           <div className="flex items-center gap-3">
             <Link
               href="/dashboard"
-              aria-label="Cricscore Home"
-              className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#1F2937] bg-[#0B121E] shadow-glow transition hover:border-[#2563EB]/70"
+              aria-label="CricScore Home"
+              className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] shadow-glow transition hover:border-[#1D4ED8]/70"
             >
               <Image
                 src="/images/cricscore-logo.webp"
-                alt="Cricscore Live & Auction Logo"
+                alt="CricScore Live & Auction Logo"
                 width={56}
                 height={56}
                 priority
@@ -212,14 +216,14 @@ function LoginFormContent() {
               />
             </Link>
             <div>
-              <h1 className="text-xl font-black tracking-tight text-white">
+              <h1 className="text-xl font-black tracking-tight text-[#0F172A]">
                 {requires2FA
                   ? "Admin 2FA Verification"
                   : mode === "login"
-                    ? "Cricscore Sign In"
+                    ? "CricScore Sign In"
                     : "Create Fan Account"}
               </h1>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#64748B]">
                 {requires2FA
                   ? `Enter the 6-digit authenticator code for ${pendingAdminUser}`
                   : "Role-gated access for Admin, Team, Match Controller & Fans"}
@@ -229,7 +233,7 @@ function LoginFormContent() {
 
           {/* Mode Tabs */}
           {!requires2FA && (
-            <div className="mt-5 grid grid-cols-2 gap-1.5 rounded-xl border border-[#1F2937] bg-[#090D16] p-1">
+            <div className="mt-5 grid grid-cols-2 gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-1">
               <button
                 type="button"
                 onClick={() => {
@@ -238,8 +242,8 @@ function LoginFormContent() {
                 }}
                 className={`rounded-lg py-2 text-xs font-bold transition ${
                   mode === "login"
-                    ? "bg-[#2563EB] text-white shadow-glow"
-                    : "text-slate-400 hover:text-white"
+                    ? "bg-[#1D4ED8] text-white shadow-glow"
+                    : "text-[#64748B] hover:text-[#0F172A]"
                 }`}
               >
                 Credential Sign In
@@ -252,8 +256,8 @@ function LoginFormContent() {
                 }}
                 className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
                   mode === "register"
-                    ? "bg-[#2563EB] text-white shadow-glow"
-                    : "text-slate-400 hover:text-white"
+                    ? "bg-[#1D4ED8] text-white shadow-glow"
+                    : "text-[#64748B] hover:text-[#0F172A]"
                 }`}
               >
                 <UserPlus className="h-3.5 w-3.5" />
@@ -264,18 +268,18 @@ function LoginFormContent() {
 
           {/* Reason / Info / Error Alerts */}
           {reason && reasonBanner[reason] && !error && !requires2FA && (
-            <div className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+            <div className="mt-4 rounded-xl border border-[#EA580C]/40 bg-[#EA580C]/10 p-3 text-xs text-[#EA580C]">
               {reasonBanner[reason]}
             </div>
           )}
           {info && (
-            <div className="mt-4 rounded-xl border border-sky-500/40 bg-sky-500/10 p-3 text-xs text-sky-200">
+            <div className="mt-4 rounded-xl border border-[#1D4ED8]/35 bg-[#1D4ED8]/10 p-3 text-xs text-[#1D4ED8]">
               {info}
             </div>
           )}
           {error && (
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-500/50 bg-red-500/15 p-3 text-xs text-red-200">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-[#DC2626]/40 bg-[#DC2626]/10 p-3 text-xs text-[#DC2626]">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
               <span>{error}</span>
             </div>
           )}
@@ -284,8 +288,8 @@ function LoginFormContent() {
           {requires2FA ? (
             <form onSubmit={handleVerify2FA} className="mt-5 space-y-4">
               {setupQr && (
-                <div className="rounded-xl border border-slate-700 bg-[#080D18] p-4 text-center">
-                  <p className="text-xs font-semibold text-amber-300">
+                <div className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-4 text-center">
+                  <p className="text-xs font-semibold text-[#EA580C]">
                     Scan with Google Authenticator / Authy
                   </p>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -295,15 +299,15 @@ function LoginFormContent() {
                     className="mx-auto my-3 h-40 w-40 rounded-lg bg-white p-1.5"
                   />
                   {setupSecret && (
-                    <p className="font-mono text-[11px] text-slate-400">
-                      Secret: <span className="text-sky-300">{setupSecret}</span>
+                    <p className="font-mono text-[11px] text-[#64748B]">
+                      Secret: <span className="text-[#1D4ED8]">{setupSecret}</span>
                     </p>
                   )}
                 </div>
               )}
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#334155]">
                   6-Digit TOTP Code
                 </label>
                 <input
@@ -368,7 +372,7 @@ function LoginFormContent() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#334155]">
                   Username or Email
                 </label>
                 <input
@@ -383,18 +387,28 @@ function LoginFormContent() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#334155]">
                   Password
                 </label>
-                <input
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="broadcast-input"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    className="broadcast-input pr-10"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#64748B] transition hover:text-[#0F172A]"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
 
               <TurnstileWidget
@@ -429,7 +443,7 @@ function LoginFormContent() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#334155]">
                   Display Name
                 </label>
                 <input
@@ -442,9 +456,9 @@ function LoginFormContent() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#334155]">
                     Username
                   </label>
                   <input
@@ -457,7 +471,7 @@ function LoginFormContent() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#334155]">
                     Email
                   </label>
                   <input
@@ -472,17 +486,27 @@ function LoginFormContent() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-300">
-                  Password (min 8 chars, Aa1)
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#334155]">
+                  Password (min. 8 characters, Aa1)
                 </label>
-                <input
-                  type="password"
-                  required
-                  value={regPassword}
-                  onChange={(e) => setRegPassword(e.target.value)}
-                  placeholder="StrongPass2026"
-                  className="broadcast-input"
-                />
+                <div className="relative">
+                  <input
+                    type={showRegPassword ? "text" : "password"}
+                    required
+                    value={regPassword}
+                    onChange={(e) => setRegPassword(e.target.value)}
+                    placeholder="StrongPass2026"
+                    className="broadcast-input pr-10"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showRegPassword ? "Hide password" : "Show password"}
+                    onClick={() => setShowRegPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#64748B] transition hover:text-[#0F172A]"
+                  >
+                    {showRegPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
 
               <TurnstileWidget
@@ -502,10 +526,10 @@ function LoginFormContent() {
           )}
 
           {/* Security Footer */}
-          <div className="mt-5 border-t border-slate-800/80 pt-4 text-[11px] text-slate-400">
+          <div className="mt-5 border-t border-[#E2E8F0] pt-4 text-[11px] text-[#64748B]">
             <p className="flex items-center justify-between">
               <span>Account protection and session security active</span>
-              <span className="font-mono text-sky-400">Encrypted Session</span>
+              <span className="font-mono text-[#1D4ED8]">Encrypted Session</span>
             </p>
           </div>
         </div>
@@ -518,7 +542,7 @@ export function LoginClient() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center text-sm text-slate-400">
+        <div className="flex min-h-screen items-center justify-center text-sm text-[#64748B]">
           Loading authentication gate...
         </div>
       }

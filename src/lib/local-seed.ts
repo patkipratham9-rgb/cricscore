@@ -80,7 +80,7 @@ export async function createInitialLocalState(): Promise<LocalDatabaseState> {
 
   const config: TournamentConfig = {
     id: 1,
-    tournament_name: "Cricscore Premier League",
+    tournament_name: "CricScore Premier League",
     season_label: "Season 01 · Official Tournament",
     sport_format: "T20 Cricket",
     max_teams: 8,
@@ -111,7 +111,7 @@ export async function createInitialLocalState(): Promise<LocalDatabaseState> {
     whatsapp_config: {
       id: 1,
       enabled: true,
-      community_name: "Cricscore Community",
+      community_name: "CricScore Community",
       public_live_url: "",
       notify_next_match: true,
       notify_toss_result: true,

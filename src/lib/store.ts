@@ -10,7 +10,6 @@ import type {
   ExtraDeliveryType,
   MatchRecord,
   MatchStatus,
-  PlayerMatchStatRecord,
   PlayerRecord,
   PlayerRole,
   PlayerTournamentRecord,
@@ -21,7 +20,6 @@ import type {
   UserRecord,
   UserRole,
   WhatsAppAlertConfig,
-  WhatsAppAlertEvent,
   WhatsAppAlertLog,
   WicketDismissalType,
 } from "@/types";
@@ -51,6 +49,7 @@ import {
 } from "@/lib/security/rate-limit";
 import {
   defaultWhatsAppConfig,
+  formatBreakAlert,
   formatMatchCompletedAlert,
   formatNextMatchAlert,
   formatTestAlert,
@@ -3547,7 +3546,13 @@ async function appendWhatsAppAlertLog(
 export async function clearWhatsAppAlertLogs(): Promise<void> {
   const sb = getSupabaseServerClient();
   if (sb) {
-    await sb.from("whatsapp_alert_logs").delete().neq("id", "");
+    const { error } = await sb
+      .from("whatsapp_alert_logs")
+      .delete()
+      .not("id", "is", null);
+    if (error) {
+      throw new Error(`Failed to clear WhatsApp queue: ${error.message}`);
+    }
     emitRealtimeEvent("alerts", "logs_cleared");
     return;
   }
@@ -3575,7 +3580,7 @@ function buildMotmStatLine(
 
 export async function sendMatchWhatsAppAlert(
   matchId: string,
-  eventType: Exclude<WhatsAppAlertEvent, "TEST">
+  eventType: "NEXT_MATCH" | "TOSS_RESULT" | "MATCH_COMPLETED"
 ): Promise<WhatsAppAlertLog> {
   const [waConfig, tournamentConfig, match, teams, players, allMatches] =
     await Promise.all([
@@ -3681,7 +3686,7 @@ export async function sendMatchWhatsAppAlert(
 
 async function maybeAutoSendMatchAlert(
   matchId: string,
-  eventType: Exclude<WhatsAppAlertEvent, "TEST">
+  eventType: "NEXT_MATCH" | "TOSS_RESULT" | "MATCH_COMPLETED"
 ): Promise<WhatsAppAlertLog | null> {
   const waConfig = await getWhatsAppConfig();
   if (!waConfig.enabled) return null;
@@ -3691,6 +3696,53 @@ async function maybeAutoSendMatchAlert(
     return null;
   }
   return sendMatchWhatsAppAlert(matchId, eventType);
+}
+
+export async function sendBreakWhatsAppAlert(
+  breakType: "BREAK" | "TEA_BREAK" | "LUNCH_BREAK",
+  resumeNote?: string
+): Promise<WhatsAppAlertLog> {
+  const [waConfig, tournamentConfig, teams, allMatches] = await Promise.all([
+    getWhatsAppConfig(),
+    getTournamentConfig(),
+    listTeams(),
+    listMatches(),
+  ]);
+
+  const teamMap = new Map(teams.map((t) => [t.id, t]));
+  const activeOrNext =
+    allMatches.find((m) => m.status === "LIVE" || m.status === "TOSS") ||
+    allMatches
+      .filter((m) => m.status === "UPCOMING")
+      .sort(
+        (a, b) =>
+          new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime()
+      )[0] ||
+    null;
+
+  const formatted = formatBreakAlert({
+    tournamentName: tournamentConfig.tournament_name,
+    breakType,
+    resumeNote,
+    nextMatch: activeOrNext
+      ? {
+          match: activeOrNext,
+          teamA: teamMap.get(activeOrNext.team_a_id),
+          teamB: teamMap.get(activeOrNext.team_b_id),
+        }
+      : null,
+    config: waConfig,
+  });
+
+  return appendWhatsAppAlertLog({
+    id: crypto.randomUUID(),
+    event_type: breakType,
+    match_id: activeOrNext?.id || null,
+    headline: formatted.headline,
+    message_text: formatted.text,
+    status: "QUEUED_MANUAL",
+    created_at: new Date().toISOString(),
+  });
 }
 
 export async function sendTestWhatsAppAlert(): Promise<WhatsAppAlertLog> {

@@ -23,7 +23,7 @@ export function TeamLogo({
   name,
   shortCode,
   logoUrl,
-  primaryColor = "#2563EB",
+  primaryColor = "#1D4ED8",
   size = "md",
   className = "",
 }: TeamLogoProps) {
@@ -33,10 +33,10 @@ export function TeamLogo({
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center overflow-hidden font-black text-white ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden font-black text-[#0F172A] ${SIZE_CLASSES[size]} ${className}`}
       style={{
-        backgroundColor: showLogo ? "#090D16" : `${primaryColor}28`,
-        border: `1px solid ${primaryColor}85`,
+        backgroundColor: showLogo ? "#FFFFFF" : `${primaryColor}1F`,
+        border: `1px solid ${primaryColor}55`,
       }}
     >
       {showLogo ? (

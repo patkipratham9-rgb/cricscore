@@ -114,7 +114,7 @@ export function PlayerMiniSparkline({ player }: MiniSparklineProps) {
     >
       <polyline
         fill="none"
-        stroke="#2563EB"
+        stroke="#1D4ED8"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -129,8 +129,8 @@ export function PlayerMiniSparkline({ player }: MiniSparklineProps) {
             cx={x}
             cy={y}
             r="2.4"
-            fill="#10B981"
-            stroke="#090D16"
+            fill="#059669"
+            stroke="#FFFFFF"
             strokeWidth="1.2"
           />
         );
@@ -219,29 +219,29 @@ export function PlayerPerformanceGraphCard({
       id={`player-graph-${player.id}`}
       className={`broadcast-panel flex flex-col justify-between p-4 transition-all duration-300 ${
         highlighted
-          ? "border-[#28C5E5] ring-2 ring-[#28C5E5]/40 shadow-glow"
-          : "hover:border-[#28C5E5]/60"
+          ? "border-[#1D4ED8] ring-2 ring-[#1D4ED8]/40 shadow-glow"
+          : "hover:border-[#1D4ED8]/60"
       }`}
     >
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#2457A7]/60 pb-3">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#1D4ED8]/60 pb-3">
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="rounded bg-[#2457A7] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#28C5E5]">
+            <span className="rounded bg-[#1D4ED8] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#1D4ED8]">
               #{player.jersey_number ?? "--"}
             </span>
-            <h3 className="text-sm font-black text-white">{player.name}</h3>
+            <h3 className="text-sm font-black text-[#0F172A]">{player.name}</h3>
             {player.is_captain && (
-              <Crown className="h-3.5 w-3.5 text-[#28C5E5]" />
+              <Crown className="h-3.5 w-3.5 text-[#1D4ED8]" />
             )}
           </div>
-          <p className="mt-0.5 text-[11px] text-blue-200/75">
+          <p className="mt-0.5 text-[11px] text-[#1D4ED8]">
             {player.role.replace("_", " ")} · {player.matches_played} Matches
           </p>
         </div>
 
         {/* Metric Switcher */}
-        <div className="flex rounded-lg border border-[#2457A7] bg-[#102A56] p-0.5 text-[10px] font-bold">
+        <div className="flex rounded-lg border border-[#1D4ED8] bg-[#EEF2F7] p-0.5 text-[10px] font-bold">
           {(
             [
               { id: "runs", label: "Runs" },
@@ -255,8 +255,8 @@ export function PlayerPerformanceGraphCard({
               onClick={() => setMetric(tab.id)}
               className={`rounded-md px-2 py-1 transition ${
                 metric === tab.id
-                  ? "bg-[#28C5E5] text-[#102A56]"
-                  : "text-blue-100/75 hover:text-white"
+                  ? "bg-[#1D4ED8] text-white"
+                  : "text-[#1D4ED8] hover:text-[#0F172A]"
               }`}
             >
               {tab.label}
@@ -266,9 +266,9 @@ export function PlayerPerformanceGraphCard({
       </div>
 
       {/* Interactive SVG Performance Graph */}
-      <div className="relative mt-3 rounded-xl border border-[#1F2937] bg-[#090D16] p-2.5">
+      <div className="relative mt-3 rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-2.5">
         <div className="mb-1 flex items-center justify-between px-1 text-[10px]">
-          <span className="inline-flex items-center gap-1 font-bold uppercase tracking-wider text-[#2563EB]">
+          <span className="inline-flex items-center gap-1 font-bold uppercase tracking-wider text-[#1D4ED8]">
             <TrendingUp className="h-3 w-3" />
             {metric === "runs"
               ? "Match Runs Progression"
@@ -276,7 +276,7 @@ export function PlayerPerformanceGraphCard({
                 ? "Wickets Per Match"
                 : "MVP Impact Curve"}
           </span>
-          <span className="font-mono text-white">
+          <span className="font-mono text-[#0F172A]">
             {hoveredPoint
               ? `${hoveredPoint.label}: ${hoveredPoint.runs}R · ${hoveredPoint.wickets}W · ${hoveredPoint.mvp} MVP`
               : `Peak: ${Math.max(...values)} ${
@@ -293,8 +293,8 @@ export function PlayerPerformanceGraphCard({
         >
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#2563EB" stopOpacity="0.4" />
-              <stop offset="100%" stopColor="#111827" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="#1D4ED8" stopOpacity="0.25" />
+              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.02" />
             </linearGradient>
           </defs>
 
@@ -309,14 +309,14 @@ export function PlayerPerformanceGraphCard({
                   y1={y}
                   x2={svgW - padR}
                   y2={y}
-                  stroke="#1F2937"
+                  stroke="#CBD5E1"
                   strokeDasharray="3 3"
                 />
                 <text
                   x={padL - 5}
                   y={y + 3}
                   textAnchor="end"
-                  fill="#94A3B8"
+                  fill="#64748B"
                   fontSize="9"
                   fontFamily="monospace"
                 >
@@ -346,7 +346,7 @@ export function PlayerPerformanceGraphCard({
                   width={barW}
                   height={barH}
                   rx="4"
-                  fill={isHovered ? "#F97316" : "#2563EB"}
+                  fill={isHovered ? "#EA580C" : "#1D4ED8"}
                   fillOpacity={isHovered ? 0.92 : 0.68}
                   className="animate-bar-grow transition-colors"
                 />
@@ -355,7 +355,7 @@ export function PlayerPerformanceGraphCard({
                   x={pt.x}
                   y={svgH - 7}
                   textAnchor="middle"
-                  fill={isHovered ? "#F97316" : "#94A3B8"}
+                  fill={isHovered ? "#EA580C" : "#64748B"}
                   fontSize="10"
                   fontWeight={isHovered ? "700" : "500"}
                   fontFamily="monospace"
@@ -370,7 +370,7 @@ export function PlayerPerformanceGraphCard({
           <path
             d={linePath}
             fill="none"
-            stroke="#10B981"
+            stroke="#059669"
             strokeWidth="2.4"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -389,14 +389,14 @@ export function PlayerPerformanceGraphCard({
                 cy={pt.y}
                 r={hoveredIdx === i ? 4.8 : 3.6}
                 fill="#FFFFFF"
-                stroke="#10B981"
+                stroke="#059669"
                 strokeWidth="2"
               />
               <text
                 x={pt.x}
                 y={Math.max(11, pt.y - 7)}
                 textAnchor="middle"
-                fill="#FFFFFF"
+                fill="#0F172A"
                 fontSize="9.5"
                 fontWeight="700"
                 fontFamily="monospace"
@@ -410,57 +410,57 @@ export function PlayerPerformanceGraphCard({
 
       {/* Telemetry KPI Row */}
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-lg border border-[#2457A7]/60 bg-[#102A56]/80 px-2 py-1.5">
-          <p className="text-[9px] font-bold uppercase tracking-wider text-blue-200/75">
+        <div className="rounded-lg border border-[#1D4ED8]/60 bg-[#EEF2F7] px-2 py-1.5">
+          <p className="text-[9px] font-bold uppercase tracking-wider text-[#1D4ED8]">
             {player.role === "BOWLER" ? "Wickets" : "Runs / HS"}
           </p>
-          <p className="font-mono text-xs font-black text-white tabular-nums">
+          <p className="font-mono text-xs font-black text-[#0F172A] tabular-nums">
             {player.role === "BOWLER"
               ? `${player.wickets_taken}W (${player.best_bowling})`
               : `${player.runs_scored} (${player.highest_score})`}
           </p>
         </div>
-        <div className="rounded-lg border border-[#2457A7]/60 bg-[#102A56]/80 px-2 py-1.5">
-          <p className="text-[9px] font-bold uppercase tracking-wider text-blue-200/75">
+        <div className="rounded-lg border border-[#1D4ED8]/60 bg-[#EEF2F7] px-2 py-1.5">
+          <p className="text-[9px] font-bold uppercase tracking-wider text-[#1D4ED8]">
             {player.role === "BOWLER" ? "Economy" : "Strike Rate"}
           </p>
-          <p className="font-mono text-xs font-black text-[#28C5E5] tabular-nums">
+          <p className="font-mono text-xs font-black text-[#1D4ED8] tabular-nums">
             {player.role === "BOWLER" ? `${economy}` : `${strikeRate}`}
           </p>
         </div>
-        <div className="rounded-lg border border-[#2457A7]/60 bg-[#102A56]/80 px-2 py-1.5">
-          <p className="text-[9px] font-bold uppercase tracking-wider text-blue-200/75">
+        <div className="rounded-lg border border-[#1D4ED8]/60 bg-[#EEF2F7] px-2 py-1.5">
+          <p className="text-[9px] font-bold uppercase tracking-wider text-[#1D4ED8]">
             MVP Index
           </p>
-          <p className="inline-flex items-center justify-center gap-1 font-mono text-xs font-black text-white tabular-nums">
-            <Flame className="h-3 w-3 text-[#28C5E5]" />
+          <p className="inline-flex items-center justify-center gap-1 font-mono text-xs font-black text-[#0F172A] tabular-nums">
+            <Flame className="h-3 w-3 text-[#1D4ED8]" />
             {player.mvp_points.toFixed(1)}
           </p>
         </div>
       </div>
 
       {/* Run Distribution / Bowling Workload Breakdown */}
-      <div className="mt-3 border-t border-[#2457A7]/50 pt-2.5">
+      <div className="mt-3 border-t border-[#1D4ED8]/50 pt-2.5">
         {player.runs_scored > 0 ? (
           <>
-            <div className="flex items-center justify-between text-[10px] text-blue-100/80">
+            <div className="flex items-center justify-between text-[10px] text-[#1D4ED8]">
               <span className="inline-flex items-center gap-1 font-semibold">
-                <BarChart3 className="h-3 w-3 text-[#28C5E5]" />
+                <BarChart3 className="h-3 w-3 text-[#1D4ED8]" />
                 Run Split
               </span>
               <span className="font-mono">
                 {player.fours}×4 ({pctFours}%) · {player.sixes}×6 ({pctSixes}%)
               </span>
             </div>
-            <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-[#0A1D3E]">
+            <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-[#EEF2F7]">
               <div
                 style={{ width: `${pctSixes}%` }}
-                className="bg-[#28C5E5]"
+                className="bg-[#1D4ED8]"
                 title={`Sixes: ${runsFromSixes} runs`}
               />
               <div
                 style={{ width: `${pctFours}%` }}
-                className="bg-[#2457A7]"
+                className="bg-[#1D4ED8]"
                 title={`Fours: ${runsFromFours} runs`}
               />
               <div
@@ -471,9 +471,9 @@ export function PlayerPerformanceGraphCard({
             </div>
           </>
         ) : (
-          <div className="flex items-center justify-between text-[10px] text-blue-100/80">
+          <div className="flex items-center justify-between text-[10px] text-[#1D4ED8]">
             <span>Bowling Overs: {formatOvers(player.overs_bowled_balls)}</span>
-            <span className="font-mono text-[#28C5E5]">
+            <span className="font-mono text-[#1D4ED8]">
               Conceded: {player.runs_conceded}R
             </span>
           </div>

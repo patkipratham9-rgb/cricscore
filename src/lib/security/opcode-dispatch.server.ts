@@ -45,6 +45,7 @@ import * as rAdminAuction from "@/app/api/admin/auction/route";
 import * as rAdminMessageId from "@/app/api/admin/messages/[id]/route";
 import * as rAdminWhatsapp from "@/app/api/admin/whatsapp/route";
 import * as rAdminPassword from "@/app/api/admin/password/route";
+import * as rAdminDatabase from "@/app/api/admin/database/route";
 
 type StaticHandler = (req: NextRequest) => Promise<Response> | Response;
 type DynamicHandler = (
@@ -158,6 +159,7 @@ const RPC_TABLE: Record<number, StaticEntry | DynamicEntry> = {
     },
   },
   813: { kind: "static", handlers: { POST: rAdminPassword.POST } },
+  814: { kind: "static", handlers: { GET: rAdminDatabase.GET } },
 };
 
 const UPLOAD_TABLE: Record<number, StaticHandler> = {

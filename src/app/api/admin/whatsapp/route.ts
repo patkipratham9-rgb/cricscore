@@ -5,6 +5,7 @@ import {
   clearWhatsAppAlertLogs,
   getWhatsAppConfig,
   listWhatsAppAlertLogs,
+  sendBreakWhatsAppAlert,
   sendMatchWhatsAppAlert,
   sendTestWhatsAppAlert,
   updateWhatsAppConfig,
@@ -28,6 +29,11 @@ const actionSchema = z.discriminatedUnion("action", [
     action: z.literal("SEND_MATCH_ALERT"),
     matchId: z.string().uuid(),
     eventType: z.enum(["NEXT_MATCH", "TOSS_RESULT", "MATCH_COMPLETED"]),
+  }),
+  z.object({
+    action: z.literal("SEND_BREAK_ALERT"),
+    breakType: z.enum(["BREAK", "TEA_BREAK", "LUNCH_BREAK"]),
+    resumeNote: z.string().max(140).optional(),
   }),
   z.object({ action: z.literal("CLEAR_LOGS") }),
 ]);
@@ -110,10 +116,15 @@ export async function POST(request: NextRequest) {
     const log =
       parsed.data.action === "TEST"
         ? await sendTestWhatsAppAlert()
-        : await sendMatchWhatsAppAlert(
-            parsed.data.matchId,
-            parsed.data.eventType
-          );
+        : parsed.data.action === "SEND_BREAK_ALERT"
+          ? await sendBreakWhatsAppAlert(
+              parsed.data.breakType,
+              parsed.data.resumeNote
+            )
+          : await sendMatchWhatsAppAlert(
+              parsed.data.matchId,
+              parsed.data.eventType
+            );
 
     const logs = await listWhatsAppAlertLogs(50);
     return NextResponse.json({ log, logs }, { status: 201 });

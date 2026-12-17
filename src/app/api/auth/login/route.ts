@@ -151,7 +151,7 @@ export async function POST(request: NextRequest) {
       }
 
       if (!user.totp_enabled) {
-        otpAuthUri = buildOtpAuthUri(user.username, secret, "Cricscore");
+        otpAuthUri = buildOtpAuthUri(user.username, secret, "CricScore");
         qrDataUrl = await QRCode.toDataURL(otpAuthUri, {
           width: 200,
           margin: 1,

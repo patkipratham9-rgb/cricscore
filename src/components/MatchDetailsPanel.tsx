@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import {
   calculateRunRate,
+  computeFullMatchPlayerStats,
   computeInningsPlayerStats,
   formatOvers,
 } from "@/lib/scoring";
@@ -197,6 +198,10 @@ export function MatchDetailsPanel({
     () => computeInningsPlayerStats(recentBalls, scoreboardInnings),
     [recentBalls, scoreboardInnings]
   );
+  const fullMatchStats = useMemo(
+    () => computeFullMatchPlayerStats(recentBalls),
+    [recentBalls]
+  );
   const selectedInningsBalls = useMemo(
     () => recentBalls.filter((b) => b.innings_number === scoreboardInnings),
     [recentBalls, scoreboardInnings]
@@ -295,10 +300,10 @@ export function MatchDetailsPanel({
       : "";
 
   return (
-    <div className="mt-5 border-t border-[#1F2937] pt-5 space-y-4">
+    <div className="mt-5 border-t border-[#E2E8F0] pt-5 space-y-4">
       {/* Detail Section Tab Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#1F2937] bg-[#090D16] p-1">
+        <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-1">
           {(
             [
               { id: "scoreboard", label: "Full Scoreboard", icon: ClipboardList },
@@ -314,8 +319,8 @@ export function MatchDetailsPanel({
                 onClick={() => setActiveTab(tab.id)}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
                   activeTab === tab.id
-                    ? "bg-[#2563EB] text-white shadow-glow"
-                    : "text-slate-300 hover:bg-[#111827] hover:text-white"
+                    ? "bg-[#1D4ED8] text-white shadow-glow"
+                    : "text-[#334155] hover:bg-[#EEF2F7] hover:text-[#0F172A]"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -325,7 +330,7 @@ export function MatchDetailsPanel({
           })}
         </div>
 
-        <span className="text-[11px] font-semibold text-blue-200/80">
+        <span className="text-[11px] font-semibold text-[#1D4ED8]">
           {match.overs_limit}-Over Match · Live Match Telemetry
         </span>
       </div>
@@ -340,23 +345,23 @@ export function MatchDetailsPanel({
               onClick={() => setScoreboardInnings(1)}
               className={`broadcast-panel flex items-center justify-between px-4 py-3 text-left transition ${
                 scoreboardInnings === 1
-                  ? "border-[#2563EB] ring-1 ring-[#2563EB]/60"
+                  ? "border-[#1D4ED8] ring-1 ring-[#1D4ED8]/60"
                   : "opacity-80 hover:opacity-100"
               }`}
             >
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#2563EB]">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#1D4ED8]">
                   1st Innings
                 </p>
-                <p className="text-sm font-black text-white">
+                <p className="text-sm font-black text-[#0F172A]">
                   {inn1Team?.name || "Team 1"}
                 </p>
               </div>
               <div className="text-right font-mono">
-                <p className="text-lg font-black text-white tabular-nums">
+                <p className="text-lg font-black text-[#0F172A] tabular-nums">
                   {match.innings1_runs}/{match.innings1_wickets}
                 </p>
-                <p className="text-[11px] text-[#10B981] tabular-nums">
+                <p className="text-[11px] text-[#059669] tabular-nums">
                   {formatOvers(match.innings1_balls)} ov · RR{" "}
                   {calculateRunRate(match.innings1_runs, match.innings1_balls)}
                 </p>
@@ -368,31 +373,31 @@ export function MatchDetailsPanel({
               onClick={() => setScoreboardInnings(2)}
               className={`broadcast-panel flex items-center justify-between px-4 py-3 text-left transition ${
                 scoreboardInnings === 2
-                  ? "border-[#2563EB] ring-1 ring-[#2563EB]/60"
+                  ? "border-[#1D4ED8] ring-1 ring-[#1D4ED8]/60"
                   : "opacity-80 hover:opacity-100"
               }`}
             >
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#F97316]">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#EA580C]">
                   2nd Innings
                 </p>
-                <p className="text-sm font-black text-white">
+                <p className="text-sm font-black text-[#0F172A]">
                   {inn2Team?.name || "Team 2"}
                 </p>
               </div>
               <div className="text-right font-mono">
                 {match.innings2_balls > 0 || match.current_innings === 2 ? (
                   <>
-                    <p className="text-lg font-black text-white tabular-nums">
+                    <p className="text-lg font-black text-[#0F172A] tabular-nums">
                       {match.innings2_runs}/{match.innings2_wickets}
                     </p>
-                    <p className="text-[11px] text-[#10B981] tabular-nums">
+                    <p className="text-[11px] text-[#059669] tabular-nums">
                       {formatOvers(match.innings2_balls)} ov · RR{" "}
                       {calculateRunRate(match.innings2_runs, match.innings2_balls)}
                     </p>
                   </>
                 ) : (
-                  <p className="text-xs font-semibold text-slate-400">
+                  <p className="text-xs font-semibold text-[#64748B]">
                     Yet to Bat
                   </p>
                 )}
@@ -403,19 +408,19 @@ export function MatchDetailsPanel({
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Batting Scorecard (Exact Match Innings Stats) */}
             <div className="broadcast-panel p-4 lg:col-span-7">
-              <div className="flex items-center justify-between border-b border-[#1F2937] pb-2">
-                <h3 className="text-xs font-black uppercase tracking-wider text-[#2563EB]">
+              <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
+                <h3 className="text-xs font-black uppercase tracking-wider text-[#1D4ED8]">
                   {selectedBattingTeam?.name || "Batting"}: Innings{" "}
                   {scoreboardInnings} Batting
                 </h3>
-                <span className="font-mono text-[11px] text-slate-400">
+                <span className="font-mono text-[11px] text-[#64748B]">
                   Extras: {selectedInningsStats.extras}
                 </span>
               </div>
               <div className="mt-2 overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[#1F2937] text-[10px] uppercase tracking-wider text-slate-400">
+                    <tr className="border-b border-[#E2E8F0] text-[10px] uppercase tracking-wider text-[#64748B]">
                       <th className="py-2 pr-2">Batter</th>
                       <th className="px-2 py-2 text-right">R</th>
                       <th className="px-2 py-2 text-right">B</th>
@@ -424,7 +429,7 @@ export function MatchDetailsPanel({
                       <th className="py-2 pl-2 text-right">SR</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1F2937]/70">
+                  <tbody className="divide-y divide-[#E2E8F0]">
                     {battingPlayers.map((p) => {
                       const isLiveInn =
                         match.status !== "COMPLETED" &&
@@ -448,50 +453,50 @@ export function MatchDetailsPanel({
                       return (
                         <tr
                           key={p.id}
-                          className={`hover:bg-slate-800/35 ${batted ? "" : "opacity-60"}`}
+                          className={`hover:bg-[#EEF2F7] ${batted ? "" : "opacity-60"}`}
                         >
                           <td className="py-2 pr-2">
                             <div className="flex items-center gap-1.5">
-                              <span className="font-bold text-white">
+                              <span className="font-bold text-[#0F172A]">
                                 {p.name}
                                 {isStriker ? " *" : ""}
                               </span>
                               {(isStriker || isNonStriker) && (
-                                <span className="rounded bg-[#10B981]/20 px-1.5 py-0.5 text-[9px] font-black text-[#10B981]">
+                                <span className="rounded bg-[#059669]/20 px-1.5 py-0.5 text-[9px] font-black text-[#059669]">
                                   {isStriker ? "STRIKER" : "CREASE"}
                                 </span>
                               )}
                               {st?.isOut ? (
-                                <span className="rounded bg-[#EF4444]/20 px-1.5 py-0.5 text-[9px] font-black text-[#EF4444]">
+                                <span className="rounded bg-[#DC2626]/20 px-1.5 py-0.5 text-[9px] font-black text-[#DC2626]">
                                   {st.wicketType?.replace("_", " ") || "OUT"}
                                 </span>
                               ) : batted && !isStriker && !isNonStriker ? (
-                                <span className="rounded bg-[#10B981]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#10B981]">
+                                <span className="rounded bg-[#059669]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#059669]">
                                   NOT OUT
                                 </span>
                               ) : !batted ? (
-                                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-semibold text-slate-400">
+                                <span className="rounded bg-[#EEF2F7] px-1.5 py-0.5 text-[9px] font-semibold text-[#64748B]">
                                   DNB
                                 </span>
                               ) : null}
                             </div>
-                            <p className="text-[10px] text-slate-400">
+                            <p className="text-[10px] text-[#64748B]">
                               {p.role.replace("_", " ")}
                             </p>
                           </td>
-                          <td className="px-2 py-2 text-right font-mono font-black text-white tabular-nums">
+                          <td className="px-2 py-2 text-right font-mono font-black text-[#0F172A] tabular-nums">
                             {batted ? runs : "-"}
                           </td>
-                          <td className="px-2 py-2 text-right font-mono text-slate-400 tabular-nums">
+                          <td className="px-2 py-2 text-right font-mono text-[#64748B] tabular-nums">
                             {batted ? balls : "-"}
                           </td>
-                          <td className="px-2 py-2 text-right font-mono text-slate-200 tabular-nums">
+                          <td className="px-2 py-2 text-right font-mono text-[#0F172A] tabular-nums">
                             {batted ? fours : "-"}
                           </td>
-                          <td className="px-2 py-2 text-right font-mono text-[#10B981] tabular-nums">
+                          <td className="px-2 py-2 text-right font-mono text-[#059669] tabular-nums">
                             {batted ? sixes : "-"}
                           </td>
-                          <td className="py-2 pl-2 text-right font-mono text-slate-200 tabular-nums">
+                          <td className="py-2 pl-2 text-right font-mono text-[#0F172A] tabular-nums">
                             {batted ? sr : "-"}
                           </td>
                         </tr>
@@ -499,14 +504,14 @@ export function MatchDetailsPanel({
                     })}
                   </tbody>
                   <tfoot>
-                    <tr className="border-t border-[#1F2937] bg-[#090D16]/70 font-mono text-xs font-black text-white">
+                    <tr className="border-t border-[#E2E8F0] bg-[#EEF2F7] font-mono text-xs font-black text-[#0F172A]">
                       <td className="py-2.5 pr-2">
                         Total ({formatOvers(selectedInningsBallsCount)} ov · Extras{" "}
                         {selectedInningsStats.extras})
                       </td>
                       <td
                         colSpan={5}
-                        className="py-2.5 pl-2 text-right text-[#10B981] tabular-nums"
+                        className="py-2.5 pl-2 text-right text-[#059669] tabular-nums"
                       >
                         {selectedInningsRuns}/{selectedInningsWickets}
                       </td>
@@ -519,14 +524,14 @@ export function MatchDetailsPanel({
             {/* Bowling Figures + Commentary (Exact Match Innings Stats) */}
             <div className="broadcast-panel p-4 lg:col-span-5 space-y-4">
               <div>
-                <h3 className="border-b border-[#1F2937] pb-2 text-xs font-black uppercase tracking-wider text-[#EF4444]">
+                <h3 className="border-b border-[#E2E8F0] pb-2 text-xs font-black uppercase tracking-wider text-[#DC2626]">
                   {selectedBowlingTeam?.name || "Bowling"}: Innings{" "}
                   {scoreboardInnings} Bowling
                 </h3>
                 <div className="mt-2 overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-[#1F2937] text-[10px] uppercase tracking-wider text-slate-400">
+                      <tr className="border-b border-[#E2E8F0] text-[10px] uppercase tracking-wider text-[#64748B]">
                         <th className="py-2 pr-2">Bowler</th>
                         <th className="px-2 py-2 text-right">O</th>
                         <th className="px-2 py-2 text-right">R</th>
@@ -534,7 +539,7 @@ export function MatchDetailsPanel({
                         <th className="py-2 pl-2 text-right">Econ</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#1F2937]/70">
+                    <tbody className="divide-y divide-[#E2E8F0]">
                       {bowlingPlayers
                         .filter((p) => {
                           const bw = selectedInningsStats.bowling[p.id];
@@ -559,28 +564,28 @@ export function MatchDetailsPanel({
                               ? (runsConceded / (legalBalls / 6)).toFixed(2)
                               : "0.00";
                           return (
-                            <tr key={p.id} className="hover:bg-slate-800/35">
+                            <tr key={p.id} className="hover:bg-[#EEF2F7]">
                               <td className="py-2 pr-2">
-                                <span className="font-bold text-white">
+                                <span className="font-bold text-[#0F172A]">
                                   {p.name}
                                   {isCurrent ? " •" : ""}
                                 </span>
                                 {isCurrent && (
-                                  <span className="ml-1.5 rounded bg-[#F97316]/20 px-1.5 py-0.5 text-[9px] font-black text-[#F97316]">
+                                  <span className="ml-1.5 rounded bg-[#EA580C]/20 px-1.5 py-0.5 text-[9px] font-black text-[#EA580C]">
                                     BOWLING
                                   </span>
                                 )}
                               </td>
-                              <td className="px-2 py-2 text-right font-mono text-slate-200 tabular-nums">
+                              <td className="px-2 py-2 text-right font-mono text-[#0F172A] tabular-nums">
                                 {formatOvers(legalBalls)}
                               </td>
-                              <td className="px-2 py-2 text-right font-mono text-slate-400 tabular-nums">
+                              <td className="px-2 py-2 text-right font-mono text-[#64748B] tabular-nums">
                                 {runsConceded}
                               </td>
-                              <td className="px-2 py-2 text-right font-mono font-black text-[#EF4444] tabular-nums">
+                              <td className="px-2 py-2 text-right font-mono font-black text-[#DC2626] tabular-nums">
                                 {wickets}
                               </td>
-                              <td className="py-2 pl-2 text-right font-mono text-slate-200 tabular-nums">
+                              <td className="py-2 pl-2 text-right font-mono text-[#0F172A] tabular-nums">
                                 {econ}
                               </td>
                             </tr>
@@ -593,8 +598,8 @@ export function MatchDetailsPanel({
 
               {selectedInningsBalls.length > 0 && (
                 <div>
-                  <h4 className="mb-2 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-400">
-                    <Activity className="h-3.5 w-3.5 text-[#2563EB]" />
+                  <h4 className="mb-2 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#64748B]">
+                    <Activity className="h-3.5 w-3.5 text-[#1D4ED8]" />
                     Innings {scoreboardInnings} Ball Commentary
                   </h4>
                   <div className="max-h-36 space-y-1.5 overflow-y-auto pr-1">
@@ -604,9 +609,9 @@ export function MatchDetailsPanel({
                       .map((b) => (
                         <div
                           key={b.id}
-                          className="rounded-lg border border-[#1F2937] bg-[#090D16] px-2.5 py-1.5 text-[11px] text-slate-200"
+                          className="rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] px-2.5 py-1.5 text-[11px] text-[#0F172A]"
                         >
-                          <span className="mr-1.5 font-mono font-bold text-[#F97316]">
+                          <span className="mr-1.5 font-mono font-bold text-[#EA580C]">
                             {b.over_number}.{b.ball_in_over}
                           </span>
                           {b.commentary}
@@ -628,62 +633,82 @@ export function MatchDetailsPanel({
             { team: teamB, squad: teamBPlayers },
           ].map(({ team, squad }, idx) => (
             <div key={team?.id || idx} className="broadcast-panel p-4">
-              <div className="flex items-center justify-between border-b border-[#2457A7]/60 pb-3">
+              <div className="flex items-center justify-between border-b border-[#1D4ED8]/60 pb-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#28C5E5]/70 bg-[#2457A7] text-xs font-black text-white">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#1D4ED8]/70 bg-[#1D4ED8] text-xs font-black text-white">
                     {team?.short_code || `T${idx + 1}`}
                   </span>
                   <div>
-                    <h3 className="text-sm font-black text-white">
+                    <h3 className="text-sm font-black text-[#0F172A]">
                       {team?.name || `Team ${idx + 1}`}
                     </h3>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-[#64748B]">
                       Principal: {team?.principal_name || "Unassigned"} ·{" "}
                       {squad.length} Squad Members
                     </p>
                   </div>
                 </div>
                 {team?.coaching_staff?.[0] && (
-                  <span className="rounded-md border border-[#2457A7] bg-[#102A56] px-2 py-1 text-[10px] font-semibold text-[#28C5E5]">
+                  <span className="rounded-md border border-[#1D4ED8] bg-[#EEF2F7] px-2 py-1 text-[10px] font-semibold text-[#1D4ED8]">
                     Coach: {team.coaching_staff[0].name}
                   </span>
                 )}
               </div>
 
               <div className="mt-3 space-y-2">
-                {squad.map((p) => (
-                  <div
-                    key={p.id}
-                    className="flex items-center justify-between rounded-xl border border-[#2457A7]/50 bg-[#0A1D3E]/85 px-3 py-2.5 text-xs"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#2457A7]/80 font-mono text-[11px] font-black text-[#28C5E5]">
-                        #{p.jersey_number ?? "--"}
-                      </span>
-                      <div>
-                        <p className="flex items-center gap-1.5 font-bold text-white">
-                          {p.name}
-                          {p.is_captain && (
-                            <span className="inline-flex items-center gap-0.5 rounded bg-[#28C5E5] px-1.5 py-0.5 text-[9px] font-black text-[#102A56]">
-                              <Crown className="h-2.5 w-2.5" />C
-                            </span>
-                          )}
+                {squad.map((p) => {
+                  const mBat = fullMatchStats.batting[p.id];
+                  const mBowl = fullMatchStats.bowling[p.id];
+                  const hasMatchBat = Boolean(mBat && (mBat.runs > 0 || mBat.balls > 0 || mBat.isOut));
+                  const hasMatchBowl = Boolean(mBowl && (mBowl.legalBalls > 0 || mBowl.wickets > 0 || mBowl.runsConceded > 0));
+                  const matchParts: string[] = [];
+                  if (hasMatchBat && mBat) {
+                    matchParts.push(
+                      `${mBat.runs}${mBat.isOut ? "" : "*"}(${mBat.balls})`
+                    );
+                  }
+                  if (hasMatchBowl && mBowl) {
+                    matchParts.push(
+                      `${mBowl.wickets}/${mBowl.runsConceded} (${formatOvers(mBowl.legalBalls)} ov)`
+                    );
+                  }
+                  const matchLine =
+                    matchParts.length > 0 ? matchParts.join(" · ") : "0R · 0W";
+
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] px-3 py-2.5 text-xs"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8] font-mono text-[11px] font-black text-white">
+                          #{p.jersey_number ?? "--"}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-1.5 truncate font-bold text-[#0F172A]">
+                            <span className="truncate">{p.name}</span>
+                            {p.is_captain && (
+                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#1D4ED8] px-1.5 py-0.5 text-[9px] font-black text-white">
+                                <Crown className="h-2.5 w-2.5" />C
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[10px] text-[#64748B]">
+                            {p.role.replace("_", " ")} · {p.batting_style}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right font-mono">
+                        <p className="text-xs font-bold text-[#0F172A] tabular-nums">
+                          Match: {matchLine}
                         </p>
-                        <p className="text-[10px] text-blue-200/75">
-                          {p.role.replace("_", " ")} · {p.batting_style}
+                        <p className="text-[10px] text-[#64748B] tabular-nums">
+                          Career: {p.runs_scored}R · {p.wickets_taken}W · {p.mvp_points} MVP
                         </p>
                       </div>
                     </div>
-                    <div className="text-right font-mono">
-                      <p className="text-xs font-bold text-white tabular-nums">
-                        {p.runs_scored}R · {p.wickets_taken}W
-                      </p>
-                      <p className="text-[10px] text-[#28C5E5] tabular-nums">
-                        {p.mvp_points} MVP
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           ))}
@@ -695,8 +720,8 @@ export function MatchDetailsPanel({
         <div className="broadcast-panel p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="flex items-center gap-2 text-sm font-black text-white">
-                <TrendingUp className="h-4 w-4 text-[#2563EB]" />
+              <h3 className="flex items-center gap-2 text-sm font-black text-[#0F172A]">
+                <TrendingUp className="h-4 w-4 text-[#1D4ED8]" />
                 <span>
                   {selectedBattingTeam?.name || "Innings"} (Inn {scoreboardInnings}):{" "}
                   {graphMode === "manhattan"
@@ -704,7 +729,7 @@ export function MatchDetailsPanel({
                     : "Cumulative Runs vs Overs (Worm Graph)"}
                 </span>
               </h3>
-              <p className="mt-0.5 text-[11px] text-blue-200/80">
+              <p className="mt-0.5 text-[11px] text-[#1D4ED8]">
                 {hoveredPoint
                   ? `Over ${hoveredPoint.over}: ${hoveredPoint.runsInOver} runs${
                       hoveredPoint.wicketsInOver > 0
@@ -718,7 +743,7 @@ export function MatchDetailsPanel({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex rounded-lg border border-[#1F2937] bg-[#090D16] p-0.5 text-[11px] font-bold">
+              <div className="flex rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] p-0.5 text-[11px] font-bold">
                 <button
                   type="button"
                   onClick={() => {
@@ -727,11 +752,11 @@ export function MatchDetailsPanel({
                   }}
                   className={`rounded-md px-2.5 py-1 transition ${
                     scoreboardInnings === 1
-                      ? "bg-[#2563EB] text-white"
-                      : "text-slate-300 hover:text-white"
+                      ? "bg-[#1D4ED8] text-white"
+                      : "text-[#334155] hover:text-[#0F172A]"
                   }`}
                 >
-                  Inn 1 ({inn1Team?.short_code || "T1"})
+                  Inn 1 ({inn1Team?.short_code || "T1"} {match.innings1_runs}/{match.innings1_wickets})
                 </button>
                 <button
                   type="button"
@@ -741,21 +766,21 @@ export function MatchDetailsPanel({
                   }}
                   className={`rounded-md px-2.5 py-1 transition ${
                     scoreboardInnings === 2
-                      ? "bg-[#F97316] text-slate-950"
-                      : "text-slate-300 hover:text-white"
+                      ? "bg-[#EA580C] text-white"
+                      : "text-[#334155] hover:text-[#0F172A]"
                   }`}
                 >
-                  Inn 2 ({inn2Team?.short_code || "T2"})
+                  Inn 2 ({inn2Team?.short_code || "T2"} {match.innings2_runs}/{match.innings2_wickets})
                 </button>
               </div>
-              <div className="flex rounded-lg border border-[#2457A7] bg-[#102A56] p-0.5 text-[11px] font-bold">
+              <div className="flex rounded-lg border border-[#1D4ED8] bg-[#EEF2F7] p-0.5 text-[11px] font-bold">
                 <button
                   type="button"
                   onClick={() => setGraphMode("manhattan")}
                   className={`rounded-md px-2.5 py-1 transition ${
                     graphMode === "manhattan"
-                      ? "bg-[#28C5E5] text-[#102A56]"
-                      : "text-blue-100/80 hover:text-white"
+                      ? "bg-[#1D4ED8] text-white"
+                      : "text-[#1D4ED8] hover:text-[#0F172A]"
                   }`}
                 >
                   Runs / Over
@@ -765,8 +790,8 @@ export function MatchDetailsPanel({
                   onClick={() => setGraphMode("worm")}
                   className={`rounded-md px-2.5 py-1 transition ${
                     graphMode === "worm"
-                      ? "bg-[#28C5E5] text-[#102A56]"
-                      : "text-blue-100/80 hover:text-white"
+                      ? "bg-[#1D4ED8] text-white"
+                      : "text-[#1D4ED8] hover:text-[#0F172A]"
                   }`}
                 >
                   Worm Curve
@@ -775,7 +800,18 @@ export function MatchDetailsPanel({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#1F2937] bg-[#090D16] p-3">
+          <div className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-3">
+            {overSeries.length === 0 ? (
+              <div className="flex h-56 flex-col items-center justify-center px-4 text-center sm:h-64">
+                <BarChart3 className="h-7 w-7 text-[#64748B]" />
+                <p className="mt-2 text-sm font-bold text-[#0F172A]">
+                  Innings {scoreboardInnings} ({selectedBattingTeam?.name || "Team"}) has not started yet
+                </p>
+                <p className="mt-1 max-w-md text-xs text-[#64748B]">
+                  Over-by-over runs, wicket markers, and worm progression will plot automatically as soon as the first delivery is bowled.
+                </p>
+              </div>
+            ) : (
             <svg
               viewBox={`0 0 ${svgW} ${svgH}`}
               className="h-56 w-full select-none sm:h-64"
@@ -784,8 +820,8 @@ export function MatchDetailsPanel({
             >
               <defs>
                 <linearGradient id="wormGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#2563EB" stopOpacity="0.45" />
-                  <stop offset="100%" stopColor="#111827" stopOpacity="0.02" />
+                  <stop offset="0%" stopColor="#1D4ED8" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.02" />
                 </linearGradient>
               </defs>
 
@@ -800,14 +836,14 @@ export function MatchDetailsPanel({
                       y1={y}
                       x2={svgW - padR}
                       y2={y}
-                      stroke="#1F2937"
+                      stroke="#CBD5E1"
                       strokeDasharray="3 4"
                     />
                     <text
                       x={padL - 8}
                       y={y + 3.5}
                       textAnchor="end"
-                      fill="#94A3B8"
+                      fill="#64748B"
                       fontSize="10"
                       fontFamily="monospace"
                     >
@@ -823,7 +859,7 @@ export function MatchDetailsPanel({
                 y={padT + plotH / 2}
                 transform={`rotate(-90 12 ${padT + plotH / 2})`}
                 textAnchor="middle"
-                fill="#2563EB"
+                fill="#1D4ED8"
                 fontSize="10"
                 fontWeight="700"
               >
@@ -833,7 +869,7 @@ export function MatchDetailsPanel({
                 x={padL + plotW / 2}
                 y={svgH - 4}
                 textAnchor="middle"
-                fill="#2563EB"
+                fill="#1D4ED8"
                 fontSize="10"
                 fontWeight="700"
               >
@@ -864,10 +900,10 @@ export function MatchDetailsPanel({
                         rx="4"
                         fill={
                           isHovered
-                            ? "#F97316"
+                            ? "#EA580C"
                             : isBigOver
-                              ? "#10B981"
-                              : "#2563EB"
+                              ? "#059669"
+                              : "#1D4ED8"
                         }
                         fillOpacity={isHovered ? 0.95 : 0.88}
                         className="animate-bar-grow transition-colors"
@@ -877,7 +913,7 @@ export function MatchDetailsPanel({
                         x={cx}
                         y={y - 6}
                         textAnchor="middle"
-                        fill={isHovered ? "#F97316" : isBigOver ? "#10B981" : "#FFFFFF"}
+                        fill={isHovered ? "#EA580C" : isBigOver ? "#059669" : "#0F172A"}
                         fontSize="10"
                         fontWeight="700"
                         fontFamily="monospace"
@@ -891,7 +927,7 @@ export function MatchDetailsPanel({
                           cx={cx}
                           cy={Math.max(8, y - 22 - wIdx * 11)}
                           r="4.2"
-                          fill="#EF4444"
+                          fill="#DC2626"
                           stroke="#FFFFFF"
                           strokeWidth="1.5"
                         />
@@ -901,7 +937,7 @@ export function MatchDetailsPanel({
                         x={cx}
                         y={padT + plotH + 16}
                         textAnchor="middle"
-                        fill={isHovered ? "#F97316" : "#94A3B8"}
+                        fill={isHovered ? "#EA580C" : "#64748B"}
                         fontSize="10"
                         fontWeight={isHovered ? "700" : "500"}
                         fontFamily="monospace"
@@ -918,7 +954,7 @@ export function MatchDetailsPanel({
                   <path
                     d={wormLinePath}
                     fill="none"
-                    stroke="#2563EB"
+                    stroke="#1D4ED8"
                     strokeWidth="3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -942,7 +978,7 @@ export function MatchDetailsPanel({
                                 ? 5
                                 : 3.5
                           }
-                          fill={pt.wicketsInOver > 0 ? "#EF4444" : "#10B981"}
+                          fill={pt.wicketsInOver > 0 ? "#DC2626" : "#059669"}
                           stroke="#FFFFFF"
                           strokeWidth="2"
                         />
@@ -951,7 +987,7 @@ export function MatchDetailsPanel({
                             x={x}
                             y={Math.max(12, y - 9)}
                             textAnchor="middle"
-                            fill="#FFFFFF"
+                            fill="#0F172A"
                             fontSize="10"
                             fontWeight="700"
                             fontFamily="monospace"
@@ -964,7 +1000,7 @@ export function MatchDetailsPanel({
                           x={x}
                           y={padT + plotH + 16}
                           textAnchor="middle"
-                          fill={isHovered ? "#F97316" : "#94A3B8"}
+                          fill={isHovered ? "#EA580C" : "#64748B"}
                           fontSize="10"
                           fontWeight={isHovered ? "700" : "500"}
                           fontFamily="monospace"
@@ -977,24 +1013,25 @@ export function MatchDetailsPanel({
                 </>
               )}
             </svg>
+            )}
 
             {/* Legend */}
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#1F2937] pt-2 text-[11px] text-slate-400">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2 text-[11px] text-[#64748B]">
               <div className="flex flex-wrap items-center gap-4">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#2563EB]" />
+                  <span className="h-2.5 w-2.5 rounded-sm bg-[#1D4ED8]" />
                   Standard Over / Worm
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#10B981]" />
+                  <span className="h-2.5 w-2.5 rounded-sm bg-[#059669]" />
                   Big Over (12+ Runs)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full border border-white bg-[#EF4444]" />
+                  <span className="h-2.5 w-2.5 rounded-full border border-white bg-[#DC2626]" />
                   Wicket Fell
                 </span>
               </div>
-              <span className="font-mono text-white">
+              <span className="font-mono text-[#0F172A]">
                 Innings {scoreboardInnings} Total: {selectedInningsRuns}/
                 {selectedInningsWickets} ({formatOvers(selectedInningsBallsCount)} ov)
               </span>

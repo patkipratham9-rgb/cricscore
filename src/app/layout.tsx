@@ -15,7 +15,7 @@ const googleVerification =
   process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined;
 
 export const viewport: Viewport = {
-  themeColor: "#090D16",
+  themeColor: "#F4F6FA",
   width: "device-width",
   initialScale: 1,
 };
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
     "sports broadcast scoreboard",
     "franchise player auction",
     "points table NRR",
-    "Cricscore",
+    "CricScore",
   ],
   authors: [{ name: SITE_NAME }],
   creator: SITE_NAME,
@@ -53,7 +53,7 @@ export const metadata: Metadata = {
         url: "/opengraph-image",
         width: 1200,
         height: 630,
-        alt: `${SITE_NAME} Floodlight Arena Broadcast`,
+        alt: `${SITE_NAME} Daylight Stadium Broadcast`,
       },
     ],
   },
@@ -76,7 +76,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
@@ -89,7 +89,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-[#090D16] font-sans text-slate-100">
+      <body className="min-h-screen bg-[#F4F6FA] font-sans text-[#0F172A]">
         <JsonLd data={buildOrganizationJsonLd()} />
         <SecurityShield />
         <Analytics />

@@ -3,37 +3,13 @@ import fs from "fs/promises";
 import path from "path";
 import { NextResponse, type NextRequest } from "next/server";
 import { getCloudflareEnv } from "@/lib/cloudflare-env";
+import {
+  ALLOWED_IMAGE_MIME_TO_EXT,
+  matchesImageMagicBytes,
+  MAX_IMAGE_BYTES,
+} from "@/lib/media-validation";
 import { requireRole } from "@/lib/security/auth-guard";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-
-const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
-const ALLOWED_MIME_TO_EXT: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-};
-
-function matchesImageMagicBytes(buf: Buffer, mime: string): boolean {
-  if (buf.length < 12) return false;
-  if (mime === "image/jpeg") {
-    return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
-  }
-  if (mime === "image/png") {
-    return (
-      buf[0] === 0x89 &&
-      buf[1] === 0x50 &&
-      buf[2] === 0x4e &&
-      buf[3] === 0x47
-    );
-  }
-  if (mime === "image/webp") {
-    return (
-      buf.subarray(0, 4).toString("ascii") === "RIFF" &&
-      buf.subarray(8, 12).toString("ascii") === "WEBP"
-    );
-  }
-  return false;
-}
 
 export async function POST(request: NextRequest) {
   const guard = await requireRole(["ADMIN"]);
@@ -50,7 +26,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const ext = ALLOWED_MIME_TO_EXT[file.type];
+    const ext = ALLOWED_IMAGE_MIME_TO_EXT[file.type];
     if (!ext) {
       return NextResponse.json(
         { error: "Unsupported format. Upload a JPG, PNG, or WebP logo." },
@@ -58,7 +34,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
+    if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
       return NextResponse.json(
         { error: "Logo must be between 1 byte and 5 MB." },
         { status: 400 }
