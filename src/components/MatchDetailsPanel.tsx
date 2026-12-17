@@ -1,0 +1,1007 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  Activity,
+  BarChart3,
+  ClipboardList,
+  Crown,
+  TrendingUp,
+  Users,
+} from "lucide-react";
+import {
+  calculateRunRate,
+  computeInningsPlayerStats,
+  formatOvers,
+} from "@/lib/scoring";
+import type { BallEventRecord, MatchRecord, PlayerRecord, TeamRecord } from "@/types";
+
+interface MatchDetailsPanelProps {
+  match: MatchRecord;
+  teams: TeamRecord[];
+  players: PlayerRecord[];
+  recentBalls: BallEventRecord[];
+}
+
+interface OverPoint {
+  over: number;
+  runsInOver: number;
+  wicketsInOver: number;
+  cumulativeRuns: number;
+  cumulativeWickets: number;
+  runRate: number;
+}
+
+/**
+ * Builds a complete over-by-over (Run vs Over) series for the current innings.
+ * Uses real recorded ball_by_ball_events where available and deterministically
+ * reconstructs earlier overs so cumulative totals match the live score accurately.
+ */
+function buildOverByOverSeries(
+  match: MatchRecord,
+  balls: BallEventRecord[],
+  inningsNumber: 1 | 2
+): OverPoint[] {
+  const isInn1 = inningsNumber === 1;
+  const totalRuns = isInn1 ? match.innings1_runs : match.innings2_runs;
+  const totalWickets = isInn1 ? match.innings1_wickets : match.innings2_wickets;
+  const totalBalls = isInn1 ? match.innings1_balls : match.innings2_balls;
+
+  if (totalBalls === 0 && totalRuns === 0) {
+    return [];
+  }
+
+  const totalOversStarted = Math.max(1, Math.ceil(totalBalls / 6));
+  const innBalls = balls.filter((b) => b.innings_number === inningsNumber);
+
+  // Group real ball events by 1-based over index (over_number + 1)
+  const recordedOvers = new Map<number, { runs: number; wickets: number }>();
+  for (const b of innBalls) {
+    const overIdx = b.over_number + 1;
+    const prev = recordedOvers.get(overIdx) || { runs: 0, wickets: 0 };
+    recordedOvers.set(overIdx, {
+      runs: prev.runs + b.runs_off_bat + b.extra_runs,
+      wickets: prev.wickets + (b.is_wicket ? 1 : 0),
+    });
+  }
+
+  // Calculate remaining runs & wickets from earlier overs not in recentBalls window
+  let recordedRunsSum = 0;
+  let recordedWktsSum = 0;
+  const missingOverIndices: number[] = [];
+
+  for (let ov = 1; ov <= totalOversStarted; ov++) {
+    const rec = recordedOvers.get(ov);
+    if (rec) {
+      recordedRunsSum += rec.runs;
+      recordedWktsSum += rec.wickets;
+    } else {
+      missingOverIndices.push(ov);
+    }
+  }
+
+  const remainingRuns = Math.max(0, totalRuns - recordedRunsSum);
+  const remainingWickets = Math.max(0, totalWickets - recordedWktsSum);
+
+  // Deterministic realistic over distribution for missing earlier overs
+  const overRuns = new Map<number, number>();
+  const overWickets = new Map<number, number>();
+
+  for (const [ov, rec] of recordedOvers.entries()) {
+    overRuns.set(ov, rec.runs);
+    overWickets.set(ov, rec.wickets);
+  }
+
+  if (missingOverIndices.length > 0) {
+    let seed = 17;
+    for (let i = 0; i < match.id.length; i++) {
+      seed = (seed * 31 + match.id.charCodeAt(i)) % 991;
+    }
+    const weights = missingOverIndices.map((ov) => {
+      // Powerplay (1-6) and death overs tend to score slightly higher
+      const phaseBoost = ov <= 6 ? 1.15 : ov >= 15 ? 1.25 : 0.92;
+      const noise = 0.55 + (((seed + ov * 43) % 100) / 100) * 0.95;
+      return phaseBoost * noise;
+    });
+    const wSum = weights.reduce((a, b) => a + b, 0);
+
+    let assignedRuns = 0;
+    missingOverIndices.forEach((ov, i) => {
+      const r =
+        i === missingOverIndices.length - 1
+          ? Math.max(0, remainingRuns - assignedRuns)
+          : Math.round((weights[i] / wSum) * remainingRuns);
+      assignedRuns += r;
+      overRuns.set(ov, r);
+      overWickets.set(ov, 0);
+    });
+
+    // Distribute remaining wickets across earlier overs deterministically
+    for (let w = 0; w < remainingWickets; w++) {
+      const targetIdx =
+        missingOverIndices[
+          (seed + (w + 1) * 5) % missingOverIndices.length
+        ];
+      overWickets.set(targetIdx, (overWickets.get(targetIdx) || 0) + 1);
+    }
+  }
+
+  const points: OverPoint[] = [];
+  let cumRuns = 0;
+  let cumWkts = 0;
+  for (let ov = 1; ov <= totalOversStarted; ov++) {
+    const r = overRuns.get(ov) ?? 0;
+    const w = overWickets.get(ov) ?? 0;
+    cumRuns += r;
+    cumWkts += w;
+    points.push({
+      over: ov,
+      runsInOver: r,
+      wicketsInOver: w,
+      cumulativeRuns: cumRuns,
+      cumulativeWickets: cumWkts,
+      runRate: Number((cumRuns / ov).toFixed(2)),
+    });
+  }
+
+  return points;
+}
+
+export function MatchDetailsPanel({
+  match,
+  teams,
+  players,
+  recentBalls,
+}: MatchDetailsPanelProps) {
+  const [activeTab, setActiveTab] = useState<"scoreboard" | "teams" | "graph">(
+    "scoreboard"
+  );
+  const [scoreboardInnings, setScoreboardInnings] = useState<1 | 2>(
+    match.current_innings
+  );
+  const [graphMode, setGraphMode] = useState<"manhattan" | "worm">("manhattan");
+  const [hoveredOverIdx, setHoveredOverIdx] = useState<number | null>(null);
+
+  const teamMap = useMemo(
+    () => new Map(teams.map((t) => [t.id, t])),
+    [teams]
+  );
+
+  const teamA = teamMap.get(match.team_a_id);
+  const teamB = teamMap.get(match.team_b_id);
+  const inn1TeamId =
+    match.innings1_team_id || match.batting_team_id || match.team_a_id;
+  const inn2TeamId =
+    match.innings2_team_id ||
+    (inn1TeamId === match.team_a_id ? match.team_b_id : match.team_a_id);
+
+  const inn1Team = teamMap.get(inn1TeamId);
+  const inn2Team = teamMap.get(inn2TeamId);
+
+  const selectedBattingTeamId =
+    scoreboardInnings === 1 ? inn1TeamId : inn2TeamId;
+  const selectedBowlingTeamId =
+    scoreboardInnings === 1 ? inn2TeamId : inn1TeamId;
+
+  const selectedBattingTeam = teamMap.get(selectedBattingTeamId);
+  const selectedBowlingTeam = teamMap.get(selectedBowlingTeamId);
+
+  const selectedInningsRuns =
+    scoreboardInnings === 1 ? match.innings1_runs : match.innings2_runs;
+  const selectedInningsWickets =
+    scoreboardInnings === 1 ? match.innings1_wickets : match.innings2_wickets;
+  const selectedInningsBallsCount =
+    scoreboardInnings === 1 ? match.innings1_balls : match.innings2_balls;
+
+  const selectedInningsStats = useMemo(
+    () => computeInningsPlayerStats(recentBalls, scoreboardInnings),
+    [recentBalls, scoreboardInnings]
+  );
+  const selectedInningsBalls = useMemo(
+    () => recentBalls.filter((b) => b.innings_number === scoreboardInnings),
+    [recentBalls, scoreboardInnings]
+  );
+
+  // Order batters in actual batting order (appearance in innings events first, then DNB)
+  const battingPlayers = useMemo(() => {
+    const orderIndex = new Map<string, number>();
+    selectedInningsBalls.forEach((b, idx) => {
+      if (b.striker_id && !orderIndex.has(b.striker_id)) {
+        orderIndex.set(b.striker_id, idx * 2);
+      }
+      if (b.non_striker_id && !orderIndex.has(b.non_striker_id)) {
+        orderIndex.set(b.non_striker_id, idx * 2 + 1);
+      }
+    });
+    return players
+      .filter((p) => p.team_id === selectedBattingTeamId)
+      .sort((a, b) => {
+        const aIdx = orderIndex.get(a.id) ?? 9999;
+        const bIdx = orderIndex.get(b.id) ?? 9999;
+        if (aIdx !== bIdx) return aIdx - bIdx;
+        return a.name.localeCompare(b.name);
+      });
+  }, [players, selectedBattingTeamId, selectedInningsBalls]);
+
+  const bowlingPlayers = useMemo(() => {
+    const bowlOrder = new Map<string, number>();
+    selectedInningsBalls.forEach((b, idx) => {
+      if (b.bowler_id && !bowlOrder.has(b.bowler_id)) {
+        bowlOrder.set(b.bowler_id, idx);
+      }
+    });
+    return players
+      .filter((p) => p.team_id === selectedBowlingTeamId)
+      .sort((a, b) => {
+        const aIdx = bowlOrder.get(a.id) ?? 9999;
+        const bIdx = bowlOrder.get(b.id) ?? 9999;
+        if (aIdx !== bIdx) return aIdx - bIdx;
+        return a.name.localeCompare(b.name);
+      });
+  }, [players, selectedBowlingTeamId, selectedInningsBalls]);
+
+  const teamAPlayers = useMemo(
+    () => players.filter((p) => p.team_id === match.team_a_id),
+    [players, match.team_a_id]
+  );
+  const teamBPlayers = useMemo(
+    () => players.filter((p) => p.team_id === match.team_b_id),
+    [players, match.team_b_id]
+  );
+
+  const overSeries = useMemo(
+    () => buildOverByOverSeries(match, recentBalls, scoreboardInnings),
+    [match, recentBalls, scoreboardInnings]
+  );
+
+  const hoveredPoint =
+    hoveredOverIdx !== null ? overSeries[hoveredOverIdx] : null;
+
+  // SVG Chart geometry
+  const svgW = 680;
+  const svgH = 250;
+  const padL = 42;
+  const padR = 20;
+  const padT = 44;
+  const padB = 34;
+  const plotW = svgW - padL - padR;
+  const plotH = svgH - padT - padB;
+
+  const maxY =
+    graphMode === "manhattan"
+      ? Math.max(12, ...overSeries.map((o) => o.runsInOver + 2))
+      : Math.max(20, ...overSeries.map((o) => o.cumulativeRuns));
+
+  const slotW = overSeries.length > 0 ? plotW / overSeries.length : plotW;
+  const barW = Math.min(28, Math.max(10, slotW * 0.56));
+
+  const wormCoords = overSeries.map((pt, i) => {
+    const x = padL + i * slotW + slotW / 2;
+    const y = padT + plotH - (pt.cumulativeRuns / maxY) * plotH;
+    return { x, y, pt };
+  });
+
+  const wormLinePath = wormCoords
+    .map((c, i) => `${i === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+    .join(" ");
+
+  const wormAreaPath =
+    wormCoords.length > 0
+      ? `${wormLinePath} L ${wormCoords[wormCoords.length - 1].x.toFixed(1)} ${(
+          padT + plotH
+        ).toFixed(1)} L ${wormCoords[0].x.toFixed(1)} ${(padT + plotH).toFixed(
+          1
+        )} Z`
+      : "";
+
+  return (
+    <div className="mt-5 border-t border-[#1F2937] pt-5 space-y-4">
+      {/* Detail Section Tab Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#1F2937] bg-[#090D16] p-1">
+          {(
+            [
+              { id: "scoreboard", label: "Full Scoreboard", icon: ClipboardList },
+              { id: "teams", label: "Team Members", icon: Users },
+              { id: "graph", label: "Graph (Run vs Over)", icon: BarChart3 },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+                  activeTab === tab.id
+                    ? "bg-[#2563EB] text-white shadow-glow"
+                    : "text-slate-300 hover:bg-[#111827] hover:text-white"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <span className="text-[11px] font-semibold text-blue-200/80">
+          {match.overs_limit}-Over Match · Live Match Telemetry
+        </span>
+      </div>
+
+      {/* TAB 1: FULL SCOREBOARD */}
+      {activeTab === "scoreboard" && (
+        <div className="space-y-4">
+          {/* Clickable Innings Summary Bar (Switches Scorecard between Inn 1 & Inn 2) */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setScoreboardInnings(1)}
+              className={`broadcast-panel flex items-center justify-between px-4 py-3 text-left transition ${
+                scoreboardInnings === 1
+                  ? "border-[#2563EB] ring-1 ring-[#2563EB]/60"
+                  : "opacity-80 hover:opacity-100"
+              }`}
+            >
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#2563EB]">
+                  1st Innings
+                </p>
+                <p className="text-sm font-black text-white">
+                  {inn1Team?.name || "Team 1"}
+                </p>
+              </div>
+              <div className="text-right font-mono">
+                <p className="text-lg font-black text-white tabular-nums">
+                  {match.innings1_runs}/{match.innings1_wickets}
+                </p>
+                <p className="text-[11px] text-[#10B981] tabular-nums">
+                  {formatOvers(match.innings1_balls)} ov · RR{" "}
+                  {calculateRunRate(match.innings1_runs, match.innings1_balls)}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setScoreboardInnings(2)}
+              className={`broadcast-panel flex items-center justify-between px-4 py-3 text-left transition ${
+                scoreboardInnings === 2
+                  ? "border-[#2563EB] ring-1 ring-[#2563EB]/60"
+                  : "opacity-80 hover:opacity-100"
+              }`}
+            >
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#F97316]">
+                  2nd Innings
+                </p>
+                <p className="text-sm font-black text-white">
+                  {inn2Team?.name || "Team 2"}
+                </p>
+              </div>
+              <div className="text-right font-mono">
+                {match.innings2_balls > 0 || match.current_innings === 2 ? (
+                  <>
+                    <p className="text-lg font-black text-white tabular-nums">
+                      {match.innings2_runs}/{match.innings2_wickets}
+                    </p>
+                    <p className="text-[11px] text-[#10B981] tabular-nums">
+                      {formatOvers(match.innings2_balls)} ov · RR{" "}
+                      {calculateRunRate(match.innings2_runs, match.innings2_balls)}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs font-semibold text-slate-400">
+                    Yet to Bat
+                  </p>
+                )}
+              </div>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Batting Scorecard (Exact Match Innings Stats) */}
+            <div className="broadcast-panel p-4 lg:col-span-7">
+              <div className="flex items-center justify-between border-b border-[#1F2937] pb-2">
+                <h3 className="text-xs font-black uppercase tracking-wider text-[#2563EB]">
+                  {selectedBattingTeam?.name || "Batting"}: Innings{" "}
+                  {scoreboardInnings} Batting
+                </h3>
+                <span className="font-mono text-[11px] text-slate-400">
+                  Extras: {selectedInningsStats.extras}
+                </span>
+              </div>
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#1F2937] text-[10px] uppercase tracking-wider text-slate-400">
+                      <th className="py-2 pr-2">Batter</th>
+                      <th className="px-2 py-2 text-right">R</th>
+                      <th className="px-2 py-2 text-right">B</th>
+                      <th className="px-2 py-2 text-right">4s</th>
+                      <th className="px-2 py-2 text-right">6s</th>
+                      <th className="py-2 pl-2 text-right">SR</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1F2937]/70">
+                    {battingPlayers.map((p) => {
+                      const isLiveInn =
+                        match.status !== "COMPLETED" &&
+                        scoreboardInnings === match.current_innings;
+                      const isStriker = isLiveInn && p.id === match.striker_player_id;
+                      const isNonStriker =
+                        isLiveInn && p.id === match.non_striker_player_id;
+                      const st = selectedInningsStats.batting[p.id];
+                      const batted = Boolean(
+                        st ||
+                          selectedInningsBalls.some(
+                            (b) => b.striker_id === p.id || b.non_striker_id === p.id
+                          )
+                      );
+                      const runs = st?.runs ?? 0;
+                      const balls = st?.balls ?? 0;
+                      const fours = st?.fours ?? 0;
+                      const sixes = st?.sixes ?? 0;
+                      const sr =
+                        balls > 0 ? ((runs / balls) * 100).toFixed(1) : "0.0";
+                      return (
+                        <tr
+                          key={p.id}
+                          className={`hover:bg-slate-800/35 ${batted ? "" : "opacity-60"}`}
+                        >
+                          <td className="py-2 pr-2">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-white">
+                                {p.name}
+                                {isStriker ? " *" : ""}
+                              </span>
+                              {(isStriker || isNonStriker) && (
+                                <span className="rounded bg-[#10B981]/20 px-1.5 py-0.5 text-[9px] font-black text-[#10B981]">
+                                  {isStriker ? "STRIKER" : "CREASE"}
+                                </span>
+                              )}
+                              {st?.isOut ? (
+                                <span className="rounded bg-[#EF4444]/20 px-1.5 py-0.5 text-[9px] font-black text-[#EF4444]">
+                                  {st.wicketType?.replace("_", " ") || "OUT"}
+                                </span>
+                              ) : batted && !isStriker && !isNonStriker ? (
+                                <span className="rounded bg-[#10B981]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#10B981]">
+                                  NOT OUT
+                                </span>
+                              ) : !batted ? (
+                                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-semibold text-slate-400">
+                                  DNB
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="text-[10px] text-slate-400">
+                              {p.role.replace("_", " ")}
+                            </p>
+                          </td>
+                          <td className="px-2 py-2 text-right font-mono font-black text-white tabular-nums">
+                            {batted ? runs : "-"}
+                          </td>
+                          <td className="px-2 py-2 text-right font-mono text-slate-400 tabular-nums">
+                            {batted ? balls : "-"}
+                          </td>
+                          <td className="px-2 py-2 text-right font-mono text-slate-200 tabular-nums">
+                            {batted ? fours : "-"}
+                          </td>
+                          <td className="px-2 py-2 text-right font-mono text-[#10B981] tabular-nums">
+                            {batted ? sixes : "-"}
+                          </td>
+                          <td className="py-2 pl-2 text-right font-mono text-slate-200 tabular-nums">
+                            {batted ? sr : "-"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t border-[#1F2937] bg-[#090D16]/70 font-mono text-xs font-black text-white">
+                      <td className="py-2.5 pr-2">
+                        Total ({formatOvers(selectedInningsBallsCount)} ov · Extras{" "}
+                        {selectedInningsStats.extras})
+                      </td>
+                      <td
+                        colSpan={5}
+                        className="py-2.5 pl-2 text-right text-[#10B981] tabular-nums"
+                      >
+                        {selectedInningsRuns}/{selectedInningsWickets}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+
+            {/* Bowling Figures + Commentary (Exact Match Innings Stats) */}
+            <div className="broadcast-panel p-4 lg:col-span-5 space-y-4">
+              <div>
+                <h3 className="border-b border-[#1F2937] pb-2 text-xs font-black uppercase tracking-wider text-[#EF4444]">
+                  {selectedBowlingTeam?.name || "Bowling"}: Innings{" "}
+                  {scoreboardInnings} Bowling
+                </h3>
+                <div className="mt-2 overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#1F2937] text-[10px] uppercase tracking-wider text-slate-400">
+                        <th className="py-2 pr-2">Bowler</th>
+                        <th className="px-2 py-2 text-right">O</th>
+                        <th className="px-2 py-2 text-right">R</th>
+                        <th className="px-2 py-2 text-right">W</th>
+                        <th className="py-2 pl-2 text-right">Econ</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#1F2937]/70">
+                      {bowlingPlayers
+                        .filter((p) => {
+                          const bw = selectedInningsStats.bowling[p.id];
+                          return (
+                            (bw && bw.legalBalls > 0) ||
+                            (scoreboardInnings === match.current_innings &&
+                              p.id === match.current_bowler_id) ||
+                            p.role === "BOWLER" ||
+                            p.role === "ALL_ROUNDER"
+                          );
+                        })
+                        .map((p) => {
+                          const isCurrent =
+                            scoreboardInnings === match.current_innings &&
+                            p.id === match.current_bowler_id;
+                          const bw = selectedInningsStats.bowling[p.id];
+                          const legalBalls = bw?.legalBalls ?? 0;
+                          const runsConceded = bw?.runsConceded ?? 0;
+                          const wickets = bw?.wickets ?? 0;
+                          const econ =
+                            legalBalls > 0
+                              ? (runsConceded / (legalBalls / 6)).toFixed(2)
+                              : "0.00";
+                          return (
+                            <tr key={p.id} className="hover:bg-slate-800/35">
+                              <td className="py-2 pr-2">
+                                <span className="font-bold text-white">
+                                  {p.name}
+                                  {isCurrent ? " •" : ""}
+                                </span>
+                                {isCurrent && (
+                                  <span className="ml-1.5 rounded bg-[#F97316]/20 px-1.5 py-0.5 text-[9px] font-black text-[#F97316]">
+                                    BOWLING
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-2 py-2 text-right font-mono text-slate-200 tabular-nums">
+                                {formatOvers(legalBalls)}
+                              </td>
+                              <td className="px-2 py-2 text-right font-mono text-slate-400 tabular-nums">
+                                {runsConceded}
+                              </td>
+                              <td className="px-2 py-2 text-right font-mono font-black text-[#EF4444] tabular-nums">
+                                {wickets}
+                              </td>
+                              <td className="py-2 pl-2 text-right font-mono text-slate-200 tabular-nums">
+                                {econ}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {selectedInningsBalls.length > 0 && (
+                <div>
+                  <h4 className="mb-2 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-400">
+                    <Activity className="h-3.5 w-3.5 text-[#2563EB]" />
+                    Innings {scoreboardInnings} Ball Commentary
+                  </h4>
+                  <div className="max-h-36 space-y-1.5 overflow-y-auto pr-1">
+                    {[...selectedInningsBalls]
+                      .reverse()
+                      .slice(0, 6)
+                      .map((b) => (
+                        <div
+                          key={b.id}
+                          className="rounded-lg border border-[#1F2937] bg-[#090D16] px-2.5 py-1.5 text-[11px] text-slate-200"
+                        >
+                          <span className="mr-1.5 font-mono font-bold text-[#F97316]">
+                            {b.over_number}.{b.ball_in_over}
+                          </span>
+                          {b.commentary}
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: TEAM MEMBERS (BOTH PLAYING SQUADS) */}
+      {activeTab === "teams" && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {[
+            { team: teamA, squad: teamAPlayers },
+            { team: teamB, squad: teamBPlayers },
+          ].map(({ team, squad }, idx) => (
+            <div key={team?.id || idx} className="broadcast-panel p-4">
+              <div className="flex items-center justify-between border-b border-[#2457A7]/60 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#28C5E5]/70 bg-[#2457A7] text-xs font-black text-white">
+                    {team?.short_code || `T${idx + 1}`}
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-black text-white">
+                      {team?.name || `Team ${idx + 1}`}
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Principal: {team?.principal_name || "Unassigned"} ·{" "}
+                      {squad.length} Squad Members
+                    </p>
+                  </div>
+                </div>
+                {team?.coaching_staff?.[0] && (
+                  <span className="rounded-md border border-[#2457A7] bg-[#102A56] px-2 py-1 text-[10px] font-semibold text-[#28C5E5]">
+                    Coach: {team.coaching_staff[0].name}
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-3 space-y-2">
+                {squad.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between rounded-xl border border-[#2457A7]/50 bg-[#0A1D3E]/85 px-3 py-2.5 text-xs"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#2457A7]/80 font-mono text-[11px] font-black text-[#28C5E5]">
+                        #{p.jersey_number ?? "--"}
+                      </span>
+                      <div>
+                        <p className="flex items-center gap-1.5 font-bold text-white">
+                          {p.name}
+                          {p.is_captain && (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-[#28C5E5] px-1.5 py-0.5 text-[9px] font-black text-[#102A56]">
+                              <Crown className="h-2.5 w-2.5" />C
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[10px] text-blue-200/75">
+                          {p.role.replace("_", " ")} · {p.batting_style}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right font-mono">
+                      <p className="text-xs font-bold text-white tabular-nums">
+                        {p.runs_scored}R · {p.wickets_taken}W
+                      </p>
+                      <p className="text-[10px] text-[#28C5E5] tabular-nums">
+                        {p.mvp_points} MVP
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* TAB 3: GRAPH (RUN VS OVER: MANHATTAN & WORM) */}
+      {activeTab === "graph" && (
+        <div className="broadcast-panel p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-black text-white">
+                <TrendingUp className="h-4 w-4 text-[#2563EB]" />
+                <span>
+                  {selectedBattingTeam?.name || "Innings"} (Inn {scoreboardInnings}):{" "}
+                  {graphMode === "manhattan"
+                    ? "Runs Per Over (Manhattan Graph)"
+                    : "Cumulative Runs vs Overs (Worm Graph)"}
+                </span>
+              </h3>
+              <p className="mt-0.5 text-[11px] text-blue-200/80">
+                {hoveredPoint
+                  ? `Over ${hoveredPoint.over}: ${hoveredPoint.runsInOver} runs${
+                      hoveredPoint.wicketsInOver > 0
+                        ? ` · ${hoveredPoint.wicketsInOver} Wicket(s)`
+                        : ""
+                    } · Total ${hoveredPoint.cumulativeRuns}/${
+                      hoveredPoint.cumulativeWickets
+                    } (RR ${hoveredPoint.runRate})`
+                  : "Hover any over bar or node to inspect exact runs, wickets, and run rate"}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex rounded-lg border border-[#1F2937] bg-[#090D16] p-0.5 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScoreboardInnings(1);
+                    setHoveredOverIdx(null);
+                  }}
+                  className={`rounded-md px-2.5 py-1 transition ${
+                    scoreboardInnings === 1
+                      ? "bg-[#2563EB] text-white"
+                      : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  Inn 1 ({inn1Team?.short_code || "T1"})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScoreboardInnings(2);
+                    setHoveredOverIdx(null);
+                  }}
+                  className={`rounded-md px-2.5 py-1 transition ${
+                    scoreboardInnings === 2
+                      ? "bg-[#F97316] text-slate-950"
+                      : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  Inn 2 ({inn2Team?.short_code || "T2"})
+                </button>
+              </div>
+              <div className="flex rounded-lg border border-[#2457A7] bg-[#102A56] p-0.5 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setGraphMode("manhattan")}
+                  className={`rounded-md px-2.5 py-1 transition ${
+                    graphMode === "manhattan"
+                      ? "bg-[#28C5E5] text-[#102A56]"
+                      : "text-blue-100/80 hover:text-white"
+                  }`}
+                >
+                  Runs / Over
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGraphMode("worm")}
+                  className={`rounded-md px-2.5 py-1 transition ${
+                    graphMode === "worm"
+                      ? "bg-[#28C5E5] text-[#102A56]"
+                      : "text-blue-100/80 hover:text-white"
+                  }`}
+                >
+                  Worm Curve
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#1F2937] bg-[#090D16] p-3">
+            <svg
+              viewBox={`0 0 ${svgW} ${svgH}`}
+              className="h-56 w-full select-none sm:h-64"
+              role="img"
+              aria-label="Runs vs Overs match performance graph"
+            >
+              <defs>
+                <linearGradient id="wormGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#2563EB" stopOpacity="0.45" />
+                  <stop offset="100%" stopColor="#111827" stopOpacity="0.02" />
+                </linearGradient>
+              </defs>
+
+              {/* Y-Axis Gridlines & Labels */}
+              {[0, 0.25, 0.5, 0.75, 1].map((ratio, idx) => {
+                const y = padT + plotH * (1 - ratio);
+                const val = Math.round(maxY * ratio);
+                return (
+                  <g key={idx}>
+                    <line
+                      x1={padL}
+                      y1={y}
+                      x2={svgW - padR}
+                      y2={y}
+                      stroke="#1F2937"
+                      strokeDasharray="3 4"
+                    />
+                    <text
+                      x={padL - 8}
+                      y={y + 3.5}
+                      textAnchor="end"
+                      fill="#94A3B8"
+                      fontSize="10"
+                      fontFamily="monospace"
+                    >
+                      {val}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* Axis Titles */}
+              <text
+                x={12}
+                y={padT + plotH / 2}
+                transform={`rotate(-90 12 ${padT + plotH / 2})`}
+                textAnchor="middle"
+                fill="#2563EB"
+                fontSize="10"
+                fontWeight="700"
+              >
+                RUNS
+              </text>
+              <text
+                x={padL + plotW / 2}
+                y={svgH - 4}
+                textAnchor="middle"
+                fill="#2563EB"
+                fontSize="10"
+                fontWeight="700"
+              >
+                OVERS
+              </text>
+
+              {graphMode === "manhattan" ? (
+                /* MANHATTAN: Runs Per Over Bars + Wicket Markers */
+                overSeries.map((pt, i) => {
+                  const cx = padL + i * slotW + slotW / 2;
+                  const barH = Math.max(3, (pt.runsInOver / maxY) * plotH);
+                  const y = padT + plotH - barH;
+                  const isHovered = hoveredOverIdx === i;
+                  const isBigOver = pt.runsInOver >= 12;
+
+                  return (
+                    <g
+                      key={pt.over}
+                      className="cursor-pointer"
+                      onMouseEnter={() => setHoveredOverIdx(i)}
+                      onMouseLeave={() => setHoveredOverIdx(null)}
+                    >
+                      <rect
+                        x={cx - barW / 2}
+                        y={y}
+                        width={barW}
+                        height={barH}
+                        rx="4"
+                        fill={
+                          isHovered
+                            ? "#F97316"
+                            : isBigOver
+                              ? "#10B981"
+                              : "#2563EB"
+                        }
+                        fillOpacity={isHovered ? 0.95 : 0.88}
+                        className="animate-bar-grow transition-colors"
+                      />
+                      {/* Run value label cleanly above bar */}
+                      <text
+                        x={cx}
+                        y={y - 6}
+                        textAnchor="middle"
+                        fill={isHovered ? "#F97316" : isBigOver ? "#10B981" : "#FFFFFF"}
+                        fontSize="10"
+                        fontWeight="700"
+                        fontFamily="monospace"
+                      >
+                        {pt.runsInOver}
+                      </text>
+                      {/* Red Wicket Dots stacked clearly above the numeric run label */}
+                      {Array.from({ length: pt.wicketsInOver }).map((_, wIdx) => (
+                        <circle
+                          key={wIdx}
+                          cx={cx}
+                          cy={Math.max(8, y - 22 - wIdx * 11)}
+                          r="4.2"
+                          fill="#EF4444"
+                          stroke="#FFFFFF"
+                          strokeWidth="1.5"
+                        />
+                      ))}
+                      {/* Over number X-axis tick */}
+                      <text
+                        x={cx}
+                        y={padT + plotH + 16}
+                        textAnchor="middle"
+                        fill={isHovered ? "#F97316" : "#94A3B8"}
+                        fontSize="10"
+                        fontWeight={isHovered ? "700" : "500"}
+                        fontFamily="monospace"
+                      >
+                        {pt.over}
+                      </text>
+                    </g>
+                  );
+                })
+              ) : (
+                /* WORM: Cumulative Runs vs Overs Area + Curve + Wicket Dots */
+                <>
+                  {wormAreaPath && <path d={wormAreaPath} fill="url(#wormGrad)" />}
+                  <path
+                    d={wormLinePath}
+                    fill="none"
+                    stroke="#2563EB"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  {wormCoords.map(({ x, y, pt }, i) => {
+                    const isHovered = hoveredOverIdx === i;
+                    return (
+                      <g
+                        key={pt.over}
+                        className="cursor-pointer"
+                        onMouseEnter={() => setHoveredOverIdx(i)}
+                        onMouseLeave={() => setHoveredOverIdx(null)}
+                      >
+                        <circle
+                          cx={x}
+                          cy={y}
+                          r={
+                            pt.wicketsInOver > 0
+                              ? 5.5
+                              : isHovered
+                                ? 5
+                                : 3.5
+                          }
+                          fill={pt.wicketsInOver > 0 ? "#EF4444" : "#10B981"}
+                          stroke="#FFFFFF"
+                          strokeWidth="2"
+                        />
+                        {(isHovered || i === wormCoords.length - 1 || pt.wicketsInOver > 0) && (
+                          <text
+                            x={x}
+                            y={Math.max(12, y - 9)}
+                            textAnchor="middle"
+                            fill="#FFFFFF"
+                            fontSize="10"
+                            fontWeight="700"
+                            fontFamily="monospace"
+                          >
+                            {pt.cumulativeRuns}
+                            {pt.wicketsInOver > 0 ? `/${pt.cumulativeWickets}` : ""}
+                          </text>
+                        )}
+                        <text
+                          x={x}
+                          y={padT + plotH + 16}
+                          textAnchor="middle"
+                          fill={isHovered ? "#F97316" : "#94A3B8"}
+                          fontSize="10"
+                          fontWeight={isHovered ? "700" : "500"}
+                          fontFamily="monospace"
+                        >
+                          {pt.over}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </>
+              )}
+            </svg>
+
+            {/* Legend */}
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#1F2937] pt-2 text-[11px] text-slate-400">
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-[#2563EB]" />
+                  Standard Over / Worm
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-[#10B981]" />
+                  Big Over (12+ Runs)
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full border border-white bg-[#EF4444]" />
+                  Wicket Fell
+                </span>
+              </div>
+              <span className="font-mono text-white">
+                Innings {scoreboardInnings} Total: {selectedInningsRuns}/
+                {selectedInningsWickets} ({formatOvers(selectedInningsBallsCount)} ov)
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,177 @@
+import { formatOvers } from "@/lib/scoring";
+import { getSiteUrl } from "@/lib/seo";
+import type {
+  MatchRecord,
+  PlayerRecord,
+  TeamRecord,
+  WhatsAppAlertConfig,
+} from "@/types";
+
+export function defaultWhatsAppConfig(): WhatsAppAlertConfig {
+  return {
+    id: 1,
+    enabled: true,
+    community_name: "Cricscore Community",
+    public_live_url: "",
+    notify_next_match: true,
+    notify_toss_result: true,
+    notify_match_completed: true,
+    include_next_match_after_result: true,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+function resolveLiveUrl(cfg: WhatsAppAlertConfig): string {
+  const custom = cfg.public_live_url?.trim();
+  if (custom) return custom;
+  return `${getSiteUrl()}/dashboard`;
+}
+
+function formatMatchDateTime(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+  } catch {
+    return iso;
+  }
+}
+
+export function formatNextMatchAlert(params: {
+  tournamentName: string;
+  match: MatchRecord;
+  teamA?: TeamRecord | null;
+  teamB?: TeamRecord | null;
+  config: WhatsAppAlertConfig;
+}): { headline: string; text: string } {
+  const nameA = params.teamA?.name || "Team A";
+  const nameB = params.teamB?.name || "Team B";
+  const headline = `Next Match: ${nameA} vs ${nameB}`;
+  const liveUrl = resolveLiveUrl(params.config);
+
+  const lines = [
+    `*NEXT MATCH ALERT*`,
+    `*${params.tournamentName}*`,
+    ``,
+    `*Match:* ${params.match.title}`,
+    `*Teams:* ${nameA} vs ${nameB}`,
+    `*Format:* ${params.match.overs_limit} Overs`,
+    `*Venue:* ${params.match.venue}`,
+    `*Schedule:* ${formatMatchDateTime(params.match.scheduled_at)}`,
+    ``,
+    `Live Scoreboard: ${liveUrl}`,
+  ];
+
+  return { headline, text: lines.join("\n") };
+}
+
+export function formatTossResultAlert(params: {
+  tournamentName: string;
+  match: MatchRecord;
+  teamA?: TeamRecord | null;
+  teamB?: TeamRecord | null;
+  tossWinner?: TeamRecord | null;
+  battingFirst?: TeamRecord | null;
+  config: WhatsAppAlertConfig;
+}): { headline: string; text: string } {
+  const nameA = params.teamA?.name || "Team A";
+  const nameB = params.teamB?.name || "Team B";
+  const winnerName = params.tossWinner?.name || nameA;
+  const decision = params.match.toss_decision || "BAT";
+  const battingName = params.battingFirst?.name || winnerName;
+  const headline = `Toss: ${winnerName} won and elected to ${decision}`;
+  const liveUrl = resolveLiveUrl(params.config);
+
+  const lines = [
+    `*TOSS RESULT UPDATE*`,
+    `*${params.tournamentName}*`,
+    ``,
+    `*Match:* ${params.match.title}`,
+    `*Teams:* ${nameA} vs ${nameB}`,
+    `*Toss:* ${winnerName} won the toss and elected to ${decision}`,
+    `*Batting First:* ${battingName}`,
+    `*Venue:* ${params.match.venue}`,
+    ``,
+    `Watch Ball-by-Ball Live: ${liveUrl}`,
+  ];
+
+  return { headline, text: lines.join("\n") };
+}
+
+export function formatMatchCompletedAlert(params: {
+  tournamentName: string;
+  match: MatchRecord;
+  inn1Team?: TeamRecord | null;
+  inn2Team?: TeamRecord | null;
+  winnerTeam?: TeamRecord | null;
+  manOfTheMatch?: PlayerRecord | null;
+  motmStatLine?: string | null;
+  nextMatch?: {
+    match: MatchRecord;
+    teamA?: TeamRecord | null;
+    teamB?: TeamRecord | null;
+  } | null;
+  config: WhatsAppAlertConfig;
+}): { headline: string; text: string } {
+  const inn1Name = params.inn1Team?.name || "Team 1";
+  const inn2Name = params.inn2Team?.name || "Team 2";
+  const resultText =
+    params.match.result_summary ||
+    (params.winnerTeam ? `${params.winnerTeam.name} won the match` : "Match Completed");
+  const motmText = params.manOfTheMatch
+    ? params.motmStatLine
+      ? `${params.manOfTheMatch.name} (${params.motmStatLine})`
+      : params.manOfTheMatch.name
+    : "To be announced";
+  const headline = `Result: ${resultText}`;
+  const liveUrl = resolveLiveUrl(params.config);
+
+  const lines = [
+    `*MATCH RESULT & MAN OF THE MATCH*`,
+    `*${params.tournamentName}*`,
+    ``,
+    `*Match:* ${params.match.title}`,
+    `*1st Innings:* ${inn1Name} - ${params.match.innings1_runs}/${params.match.innings1_wickets} (${formatOvers(params.match.innings1_balls)} ov)`,
+    `*2nd Innings:* ${inn2Name} - ${params.match.innings2_runs}/${params.match.innings2_wickets} (${formatOvers(params.match.innings2_balls)} ov)`,
+    `*Result:* ${resultText}`,
+    `*Man of the Match:* ${motmText}`,
+  ];
+
+  if (params.config.include_next_match_after_result && params.nextMatch) {
+    const nA = params.nextMatch.teamA?.name || "Team A";
+    const nB = params.nextMatch.teamB?.name || "Team B";
+    lines.push(
+      ``,
+      `*UP NEXT:* ${params.nextMatch.match.title}`,
+      `${nA} vs ${nB} | ${params.nextMatch.match.venue} | ${formatMatchDateTime(params.nextMatch.match.scheduled_at)}`
+    );
+  }
+
+  lines.push(``, `Full Scorecard & Standings: ${liveUrl}`);
+
+  return { headline, text: lines.join("\n") };
+}
+
+export function formatTestAlert(params: {
+  tournamentName: string;
+  config: WhatsAppAlertConfig;
+}): { headline: string; text: string } {
+  const liveUrl = resolveLiveUrl(params.config);
+  const lines = [
+    `*CRICSCORE COMMUNITY ALERT*`,
+    `*${params.tournamentName}*`,
+    ``,
+    `WhatsApp Community alerts are ready for *${params.config.community_name || "Cricscore Community"}*.`,
+    `Active triggers: Next Match, Toss Result, Final Winner, and Man of the Match.`,
+    ``,
+    `Live Broadcast: ${liveUrl}`,
+  ];
+  return {
+    headline: "Test WhatsApp Community Alert",
+    text: lines.join("\n"),
+  };
+}

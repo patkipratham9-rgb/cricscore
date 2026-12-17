@@ -1,0 +1,140 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { getClientIp } from "@/lib/security/rate-limit";
+import { validateHoneypot, verifyTurnstileToken } from "@/lib/security/turnstile";
+import { checkIpRateLimit, createPlayer, recordIpFailure } from "@/lib/store";
+
+const registerPlayerSchema = z.object({
+  name: z.string().trim().min(2, "Full name must be at least 2 characters.").max(120),
+  age: z.number().int().min(10).max(75).nullable().optional(),
+  date_of_birth: z.string().max(32).nullable().optional(),
+  contact_phone: z.string().trim().min(6, "Enter a valid phone number.").max(40),
+  contact_email: z.string().trim().email("Enter a valid email address.").max(160),
+  jersey_number: z.number().int().min(0).max(999).nullable().optional(),
+  role: z.enum(["BATTER", "BOWLER", "ALL_ROUNDER", "WICKET_KEEPER"]),
+  nationality: z.string().trim().max(64).optional(),
+  batting_style: z.string().trim().min(2).max(64),
+  bowling_style: z.string().trim().min(2).max(64),
+  stats_summary: z.string().trim().min(10, "Provide a brief career stats or bio summary (min 10 chars).").max(800),
+  photo_url: z.string().trim().max(1000).optional(),
+  turnstileToken: z.string().optional(),
+  website: z.string().optional(),
+  company_fax: z.string().optional(),
+});
+
+function computeAgeFromDob(dob?: string | null): number | null {
+  if (!dob) return null;
+  const parsed = new Date(dob);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const now = new Date();
+  let age = now.getFullYear() - parsed.getFullYear();
+  const monthDiff = now.getMonth() - parsed.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < parsed.getDate())) {
+    age -= 1;
+  }
+  return age >= 10 && age <= 75 ? age : null;
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+
+    const clientIp = getClientIp(request);
+
+    // Anti-bot honeypot check
+    const hp = validateHoneypot({
+      website: body?.website,
+      company_fax: body?.company_fax,
+    });
+    if (!hp.passed) {
+      await recordIpFailure(clientIp, "register-player");
+      return NextResponse.json(
+        { error: "Automated bot submission rejected." },
+        { status: 403 }
+      );
+    }
+
+    const ipLimit = await checkIpRateLimit(clientIp, "register-player");
+    if (ipLimit.blocked) {
+      return NextResponse.json(
+        { error: "Too many registration attempts. Please try again in 15 minutes." },
+        { status: 429 }
+      );
+    }
+
+    const parsed = registerPlayerSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Invalid registration details." },
+        { status: 400 }
+      );
+    }
+
+    const data = parsed.data;
+    const turnstile = await verifyTurnstileToken(data.turnstileToken, clientIp);
+    if (!turnstile.passed) {
+      await recordIpFailure(clientIp, "register-player");
+      return NextResponse.json(
+        { error: turnstile.reason || "Human verification failed." },
+        { status: 403 }
+      );
+    }
+
+    // Validate photo_url is either empty, our local upload path, or an HTTPS URL
+    const photoUrl = data.photo_url?.trim() || "";
+    if (
+      photoUrl &&
+      !photoUrl.startsWith("/m/p/") &&
+      !photoUrl.startsWith("/_m/p/") &&
+      !photoUrl.startsWith("/api/uploads/player-photo/") &&
+      !photoUrl.startsWith("https://")
+    ) {
+      return NextResponse.json(
+        { error: "Invalid player photo URL." },
+        { status: 400 }
+      );
+    }
+
+    const derivedAge =
+      typeof data.age === "number" ? data.age : computeAgeFromDob(data.date_of_birth);
+
+    const player = await createPlayer({
+      name: data.name,
+      photo_url: photoUrl,
+      age: derivedAge,
+      date_of_birth: data.date_of_birth || null,
+      contact_phone: data.contact_phone,
+      contact_email: data.contact_email,
+      jersey_number: data.jersey_number ?? null,
+      role: data.role,
+      nationality: data.nationality || "India",
+      batting_style: data.batting_style,
+      bowling_style: data.bowling_style,
+      stats_summary: data.stats_summary,
+      registration_status: "PENDING",
+      auction_status: "POOL",
+      base_price: 0,
+      team_id: null,
+      is_captain: false,
+      is_playing_xi: false,
+    });
+
+    return NextResponse.json(
+      {
+        player,
+        registrationId: player.id.slice(0, 8).toUpperCase(),
+        message:
+          "Registration submitted. Your profile is pending Admin review and base price assignment.",
+      },
+      { status: 201 }
+    );
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error ? err.message : "Failed to submit player registration.",
+      },
+      { status: 400 }
+    );
+  }
+}

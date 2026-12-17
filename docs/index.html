@@ -1,0 +1,2020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cricscore | Tournament Live Scoring &amp; Franchise Auction Platform</title>
+  <meta
+    name="description"
+    content="Interactive product showcase and technical documentation for Cricscore, a multi-role cricket tournament management, real-time ball-by-ball scoring, and INR franchise auction web application."
+  />
+  <meta property="og:title" content="Cricscore | Tournament Live Scoring &amp; Franchise Auction Platform" />
+  <meta
+    property="og:description"
+    content="Explore Cricscore live scoring controls, INR tiered auction bidding rules, role portals, and Cloudflare Workers edge architecture."
+  />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/webp" href="./assets/cricscore-mark.webp" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-alt: #0f1624;
+      --surface-hover: #182234;
+      --border: #1f2937;
+      --border-strong: #2d3a4f;
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --blue: #2563eb;
+      --blue-hover: #1d4ed8;
+      --blue-soft: rgba(37, 99, 235, 0.14);
+      --orange: #f97316;
+      --orange-soft: rgba(249, 115, 22, 0.14);
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --crimson: #ef4444;
+      --crimson-soft: rgba(239, 68, 68, 0.14);
+      --font-heading: "Space Grotesk", system-ui, -apple-system, sans-serif;
+      --font-body: "Inter", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      overflow-x: hidden;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      margin: 0;
+      font-family: var(--font-heading);
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header & Navigation */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background-color: rgba(9, 13, 22, 0.94);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 68px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      object-fit: cover;
+      flex-shrink: 0;
+      background-color: var(--surface);
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-name {
+      font-family: var(--font-heading);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.1;
+    }
+
+    .brand-tagline {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nav-link {
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-link:hover {
+      background-color: var(--surface);
+      color: var(--text-primary);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background-color: var(--blue);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--blue-hover);
+    }
+
+    .btn-secondary {
+      background-color: var(--surface);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--surface-hover);
+      border-color: #3b4a64;
+    }
+
+    .btn-emerald {
+      background-color: var(--emerald-soft);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+
+    .btn-emerald:hover {
+      background-color: rgba(16, 185, 129, 0.24);
+    }
+
+    .btn-crimson {
+      background-color: var(--crimson-soft);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .btn-crimson:hover {
+      background-color: rgba(239, 68, 68, 0.24);
+    }
+
+    .btn-orange {
+      background-color: var(--orange-soft);
+      border-color: rgba(249, 115, 22, 0.45);
+      color: #fdba74;
+    }
+
+    .btn-orange:hover {
+      background-color: rgba(249, 115, 22, 0.24);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--surface);
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    .mobile-drawer {
+      display: none;
+      border-top: 1px solid var(--border);
+      background-color: var(--surface);
+      padding: 14px 20px 18px;
+    }
+
+    .mobile-drawer.open {
+      display: block;
+    }
+
+    .mobile-drawer-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Badges & Status Chips (strictly rectangular 6px radius, never pill) */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border: 1px solid var(--border-strong);
+      background-color: var(--surface);
+      color: var(--text-secondary);
+    }
+
+    .badge-live {
+      background-color: var(--orange-soft);
+      border-color: rgba(249, 115, 22, 0.45);
+      color: #fb923c;
+    }
+
+    .badge-emerald {
+      background-color: var(--emerald-soft);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #34d399;
+    }
+
+    .badge-blue {
+      background-color: var(--blue-soft);
+      border-color: rgba(37, 99, 235, 0.45);
+      color: #93c5fd;
+    }
+
+    .badge-crimson {
+      background-color: var(--crimson-soft);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #f87171;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--orange);
+      display: inline-block;
+    }
+
+    .emerald-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--emerald);
+      display: inline-block;
+    }
+
+    /* Sections */
+    .hero {
+      padding: 56px 0 40px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    .hero h1 {
+      font-size: clamp(28px, 4vw, 44px);
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 14px;
+      margin-bottom: 16px;
+    }
+
+    .hero-lead {
+      font-size: 16px;
+      color: var(--text-secondary);
+      margin: 0 0 24px;
+      max-width: 620px;
+    }
+
+    .hero-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .spec-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .spec-item {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+
+    .spec-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .spec-value {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    /* Cards */
+    .section {
+      padding: 48px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .section-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #60a5fa;
+      margin-bottom: 6px;
+    }
+
+    .section-title {
+      font-size: clamp(22px, 2.6vw, 30px);
+      font-weight: 700;
+    }
+
+    .section-desc {
+      color: var(--text-muted);
+      margin: 6px 0 0;
+      max-width: 680px;
+      font-size: 14px;
+    }
+
+    .card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Deployment Info Box */
+    .deploy-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .deploy-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .deploy-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .deploy-key {
+      color: var(--text-muted);
+    }
+
+    .deploy-val {
+      color: var(--text-primary);
+      font-weight: 600;
+      text-align: right;
+      word-break: break-word;
+    }
+
+    /* Sandbox Grid */
+    .sandbox-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+    }
+
+    .score-hero-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .score-digits {
+      font-size: clamp(32px, 4vw, 44px);
+      font-weight: 700;
+      line-height: 1;
+      color: var(--text-primary);
+    }
+
+    .score-meta {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    .callout-strip {
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--surface-alt);
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    .callout-strip.callout-four,
+    .callout-strip.callout-six {
+      border-color: rgba(16, 185, 129, 0.5);
+      background-color: var(--emerald-soft);
+      color: #a7f3d0;
+    }
+
+    .callout-strip.callout-wicket {
+      border-color: rgba(239, 68, 68, 0.55);
+      background-color: var(--crimson-soft);
+      color: #fecaca;
+    }
+
+    .callout-strip.callout-extra {
+      border-color: rgba(249, 115, 22, 0.5);
+      background-color: var(--orange-soft);
+      color: #fed7aa;
+    }
+
+    .keypad-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .extras-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .key-btn {
+      padding: 12px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .key-btn span {
+      font-family: var(--font-body);
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .key-btn:hover {
+      background-color: var(--surface-hover);
+      border-color: #475569;
+    }
+
+    .key-btn.boundary {
+      border-color: rgba(16, 185, 129, 0.5);
+      background-color: var(--emerald-soft);
+      color: #6ee7b7;
+    }
+
+    .key-btn.boundary span {
+      color: #6ee7b7;
+    }
+
+    .key-btn.wicket {
+      border-color: rgba(239, 68, 68, 0.55);
+      background-color: var(--crimson-soft);
+      color: #fca5a5;
+    }
+
+    .key-btn.wicket span {
+      color: #fca5a5;
+    }
+
+    .key-btn.extra {
+      border-color: rgba(249, 115, 22, 0.45);
+      background-color: var(--orange-soft);
+      color: #fdba74;
+    }
+
+    .key-btn.extra span {
+      color: #fdba74;
+    }
+
+    .ball-tape {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-height: 34px;
+      align-items: center;
+    }
+
+    .ball-chip {
+      min-width: 34px;
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ball-chip.four,
+    .ball-chip.six {
+      background-color: var(--emerald-soft);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+    }
+
+    .ball-chip.wicket {
+      background-color: var(--crimson-soft);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+
+    .ball-chip.wide {
+      background-color: var(--blue-soft);
+      border-color: rgba(37, 99, 235, 0.5);
+      color: #93c5fd;
+    }
+
+    .ball-chip.noball {
+      background-color: var(--orange-soft);
+      border-color: rgba(249, 115, 22, 0.5);
+      color: #fdba74;
+    }
+
+    .stat-mini-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .stat-mini {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .stat-mini-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .stat-mini-value {
+      font-size: 18px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    /* Auction Simulator */
+    .auction-spotlight {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .auction-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .bid-amount {
+      font-size: clamp(26px, 3vw, 34px);
+      font-weight: 700;
+      color: #fb923c;
+      line-height: 1.1;
+    }
+
+    .franchise-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .franchise-card {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .franchise-card.leading {
+      border-color: var(--orange);
+      background-color: rgba(249, 115, 22, 0.06);
+    }
+
+    .slab-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .slab-table th,
+    .slab-table td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .slab-table th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .slab-table tr.active-slab {
+      background-color: var(--blue-soft);
+    }
+
+    .toggle-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .toggle-btn {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .toggle-btn.active {
+      border-color: var(--blue);
+      background-color: var(--blue-soft);
+      color: #93c5fd;
+    }
+
+    /* Modules Grid */
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .module-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .module-route {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #60a5fa;
+    }
+
+    .module-card h3 {
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .module-card p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-muted);
+      flex: 1;
+    }
+
+    .module-link {
+      font-size: 13px;
+      font-weight: 600;
+      color: #93c5fd;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .module-link:hover {
+      color: #ffffff;
+    }
+
+    /* Architecture & Security Grid */
+    .arch-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .check-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .check-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .check-icon {
+      color: var(--emerald);
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .code-block {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: #cbd5e1;
+      overflow-x: auto;
+      line-height: 1.65;
+      margin: 0;
+    }
+
+    /* Footer */
+    .site-footer {
+      padding: 36px 0 44px;
+      background-color: var(--surface-alt);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .footer-links a:hover {
+      color: var(--text-primary);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 960px) {
+      .hero-grid,
+      .sandbox-grid,
+      .arch-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .modules-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 760px) {
+      .nav-links,
+      .header-actions {
+        display: none;
+      }
+
+      .mobile-menu-btn {
+        display: inline-flex;
+      }
+
+      .modules-grid,
+      .franchise-grid,
+      .spec-list {
+        grid-template-columns: 1fr;
+      }
+
+      .keypad-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .extras-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand" aria-label="Cricscore Home">
+        <img
+          src="./assets/cricscore-mark.webp"
+          alt="Cricscore logo"
+          class="brand-mark"
+          width="38"
+          height="38"
+        />
+        <div class="brand-text">
+          <span class="brand-name">Cricscore</span>
+          <span class="brand-tagline">Premier Stage &bull; Every Ball on the Page &bull; Bid &amp; Engage</span>
+        </div>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#scoring-sandbox" class="nav-link">Scoring Sandbox</a>
+        <a href="#auction-sandbox" class="nav-link">Auction Simulator</a>
+        <a href="#portals" class="nav-link">Role Portals</a>
+        <a href="#architecture" class="nav-link">Security &amp; Stack</a>
+      </nav>
+
+      <div class="header-actions">
+        <a href="./ARCHITECTURE.md" class="btn btn-secondary">Architecture Docs</a>
+        <a
+          href="https://cricscore.cricscore-live.workers.dev"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-primary"
+        >
+          Open Live App
+        </a>
+      </div>
+
+      <button
+        type="button"
+        class="mobile-menu-btn"
+        id="mobileMenuBtn"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="mobile-drawer" id="mobileDrawer">
+      <div class="mobile-drawer-list">
+        <a href="#scoring-sandbox" class="nav-link mobile-nav-item">Scoring Sandbox</a>
+        <a href="#auction-sandbox" class="nav-link mobile-nav-item">Auction Simulator</a>
+        <a href="#portals" class="nav-link mobile-nav-item">Role Portals</a>
+        <a href="#architecture" class="nav-link mobile-nav-item">Security &amp; Stack</a>
+        <a href="./ARCHITECTURE.md" class="btn btn-secondary">Architecture Docs</a>
+        <a
+          href="https://cricscore.cricscore-live.workers.dev"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-primary"
+        >
+          Open Live App
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="badge badge-emerald">
+            <span class="emerald-dot"></span>
+            Deployed on Cloudflare Workers + D1 + KV
+          </span>
+          <h1>Multi-Role Cricket Scoring &amp; Franchise Auction Platform</h1>
+          <p class="hero-lead">
+            Cricscore unifies public player registration, INR price-band franchise auctions, real-time ball-by-ball match scoring, team roster exports, and role-hardened tournament administration inside a single Next.js 15 TypeScript application.
+          </p>
+          <div class="hero-cta-row">
+            <a
+              href="https://cricscore.cricscore-live.workers.dev/dashboard"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-primary"
+            >
+              Launch Live Broadcast Hub
+            </a>
+            <a href="#scoring-sandbox" class="btn btn-secondary">
+              Try Interactive Sandbox
+            </a>
+            <a href="./ARCHITECTURE.md" class="btn btn-secondary">
+              Read Architecture Guide
+            </a>
+          </div>
+
+          <div class="spec-list">
+            <div class="spec-item">
+              <div class="spec-label">Frontend Runtime</div>
+              <div class="spec-value">Next.js 15 (App Router) + TypeScript</div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-label">Edge Compute</div>
+              <div class="spec-value">Cloudflare Workers via vinext + Vite</div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-label">Persistence &amp; Media</div>
+              <div class="spec-value">Cloudflare D1, KV &amp; Supabase Postgres</div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-label">Security Layer</div>
+              <div class="spec-value">bcrypt-12, JWT, TOTP 2FA, Sealed /x/g RPC</div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="deploy-card" aria-label="Deployment Reference">
+          <div class="card-header" style="margin-bottom: 8px;">
+            <div>
+              <h2 style="font-size: 16px;">Production Deployment Reference</h2>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
+                Live worker endpoints and repository layout
+              </div>
+            </div>
+            <span class="badge badge-live">
+              <span class="live-dot"></span>
+              Online
+            </span>
+          </div>
+
+          <div class="deploy-row">
+            <span class="deploy-key">Live URL</span>
+            <a
+              href="https://cricscore.cricscore-live.workers.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="deploy-val mono"
+              style="color: #60a5fa;"
+            >
+              cricscore.cricscore-live.workers.dev
+            </a>
+          </div>
+          <div class="deploy-row">
+            <span class="deploy-key">RBAC Roles</span>
+            <span class="deploy-val mono">ADMIN, CONTROLLER, TEAM, USER</span>
+          </div>
+          <div class="deploy-row">
+            <span class="deploy-key">Encrypted RPC Gateway</span>
+            <span class="deploy-val mono">POST /x/g + GET /x/s</span>
+          </div>
+          <div class="deploy-row">
+            <span class="deploy-key">Auction Bid Engine</span>
+            <span class="deploy-val mono">INR 4-Band Progressive Slabs</span>
+          </div>
+          <div class="deploy-row">
+            <span class="deploy-key">SQL Schema</span>
+            <span class="deploy-val mono">14 RLS Tables + Records Trigger</span>
+          </div>
+          <div class="deploy-row">
+            <span class="deploy-key">Contact Desk</span>
+            <a href="mailto:01fe25bca104@kletech.ac.in" class="deploy-val mono" style="color: #60a5fa;">
+              01fe25bca104@kletech.ac.in
+            </a>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Interactive Scoring Sandbox -->
+    <section class="section" id="scoring-sandbox">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow">Interactive Demo 01</div>
+            <h2 class="section-title">Match Controller Live Scoring Sandbox</h2>
+            <p class="section-desc">
+              Test the ball-by-ball scoring math used on /controller. Record legal deliveries, boundaries, extras, and wickets to see live overs, run rate, recent deliveries, and over-by-over scoring bars recalculate immediately in your browser.
+            </p>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" id="undoBallBtn" class="btn btn-secondary" disabled>Undo Last Ball</button>
+            <button type="button" id="resetMatchBtn" class="btn btn-crimson">Reset Innings</button>
+          </div>
+        </div>
+
+        <div class="sandbox-grid">
+          <div class="card">
+            <div class="score-hero-bar">
+              <div>
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                  <span class="badge badge-live"><span class="live-dot"></span> Sandbox Innings</span>
+                  <span class="mono" style="font-size: 12px; color: var(--text-muted);">5 Overs Format</span>
+                </div>
+                <div style="font-size: 15px; font-weight: 600;">Sample XI A batting vs Sample XI B</div>
+                <div class="score-meta mono" id="scoreStatusLine">Overs: 0.0 / 5.0 | Current Run Rate: 0.00</div>
+              </div>
+              <div style="text-align: right;">
+                <div class="score-digits mono" id="scoreTotal">0/0</div>
+                <div class="score-meta mono" id="extrasSummary">Extras: 0 | 4s: 0 | 6s: 0</div>
+              </div>
+            </div>
+
+            <div class="callout-strip" id="eventCallout">
+              <span id="calloutText">Ready for first delivery. Click any scoring key below.</span>
+              <span class="mono" id="calloutBadge" style="font-size: 11px; font-weight: 700;">READY</span>
+            </div>
+
+            <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 8px;">
+              Legal Deliveries (Runs Off Bat)
+            </div>
+            <div class="keypad-grid">
+              <button type="button" class="key-btn" data-delivery="0">+0<span>Dot</span></button>
+              <button type="button" class="key-btn" data-delivery="1">+1<span>Single</span></button>
+              <button type="button" class="key-btn" data-delivery="2">+2<span>Two</span></button>
+              <button type="button" class="key-btn" data-delivery="3">+3<span>Three</span></button>
+              <button type="button" class="key-btn boundary" data-delivery="4">+4<span>Four</span></button>
+              <button type="button" class="key-btn boundary" data-delivery="6">+6<span>Six</span></button>
+            </div>
+
+            <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 8px;">
+              Extras &amp; Dismissals
+            </div>
+            <div class="extras-grid">
+              <button type="button" class="key-btn extra" data-delivery="WD">WD<span>Wide +1</span></button>
+              <button type="button" class="key-btn extra" data-delivery="NB">NB<span>No Ball +1</span></button>
+              <button type="button" class="key-btn" data-delivery="B">BYE<span>Bye +1</span></button>
+              <button type="button" class="key-btn wicket" data-delivery="W">OUT<span>Wicket</span></button>
+            </div>
+
+            <div style="border-top: 1px solid var(--border); padding-top: 14px;">
+              <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 8px;">
+                Recent Deliveries
+              </div>
+              <div class="ball-tape" id="ballTape">
+                <span style="font-size: 12.5px; color: var(--text-muted);">No balls bowled yet.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 style="font-size: 16px;">Over-by-Over Runs Graph</h3>
+                <div style="font-size: 12px; color: var(--text-muted);">Updates on every delivery</div>
+              </div>
+              <span class="badge badge-blue mono" id="ballsLeftBadge">30 Balls Left</span>
+            </div>
+
+            <svg
+              id="overChart"
+              viewBox="0 0 420 200"
+              width="100%"
+              height="200"
+              role="img"
+              aria-label="Over by over runs bar chart"
+              style="display: block; background-color: var(--bg); border: 1px solid var(--border); border-radius: 8px;"
+            ></svg>
+
+            <div class="stat-mini-grid">
+              <div class="stat-mini">
+                <div class="stat-mini-label">Projected (5 ov)</div>
+                <div class="stat-mini-value mono" id="projectedScore">0</div>
+              </div>
+              <div class="stat-mini">
+                <div class="stat-mini-label">Boundary Runs</div>
+                <div class="stat-mini-value mono" id="boundaryRuns" style="color: #34d399;">0</div>
+              </div>
+              <div class="stat-mini">
+                <div class="stat-mini-label">Dot Balls</div>
+                <div class="stat-mini-value mono" id="dotBalls">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive INR Auction Simulator -->
+    <section class="section" id="auction-sandbox">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow">Interactive Demo 02</div>
+            <h2 class="section-title">INR Price-Band Auction Simulator</h2>
+            <p class="section-desc">
+              Implements the exact calculateNextBid() increment ladder from Cricscore. Bid across sample franchises to verify slab transitions, optional step toggles, remaining purse guards, undo, and hammer resolution.
+            </p>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" id="undoBidBtn" class="btn btn-secondary" disabled>Undo Last Bid</button>
+            <button type="button" id="resetAuctionBtn" class="btn btn-secondary">Reset Auction</button>
+          </div>
+        </div>
+
+        <div class="sandbox-grid">
+          <div class="card">
+            <div class="auction-spotlight">
+              <div class="auction-top">
+                <div>
+                  <span class="badge badge-blue" id="auctionPlayerRole">ALL-ROUNDER</span>
+                  <h3 style="font-size: 22px; margin-top: 8px;" id="auctionPlayerName">Sample Player 01</h3>
+                  <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;" id="auctionPlayerMeta">
+                    Right-Hand Bat &bull; Right-Arm Medium &bull; Base Price: &#8377;2,00,000
+                  </div>
+                </div>
+                <div style="text-align: right;">
+                  <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 600;">
+                    Current Bid
+                  </div>
+                  <div class="bid-amount mono" id="currentBidDisplay">&#8377;2,00,000</div>
+                  <div style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;" id="highestBidderDisplay">
+                    Opening at base price
+                  </div>
+                </div>
+              </div>
+
+              <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border);">
+                <span class="badge badge-emerald mono" id="activeSlabBadge">Slab: Up to &#8377;10L | Next Raise: +&#8377;50,000</span>
+                <span class="mono" style="font-size: 12px; color: var(--text-muted);" id="nextBidPreview">Next Bid: &#8377;2,00,000</span>
+              </div>
+            </div>
+
+            <div class="toggle-group" aria-label="Optional Increment Overrides">
+              <button type="button" class="toggle-btn active" id="low50Btn">Low Band: +&#8377;50K</button>
+              <button type="button" class="toggle-btn" id="low25Btn">Low Band: +&#8377;25K</button>
+              <button type="button" class="toggle-btn active" id="high250Btn">High Band: +&#8377;2.5L</button>
+              <button type="button" class="toggle-btn" id="high500Btn">High Band: +&#8377;5L</button>
+            </div>
+
+            <div class="franchise-grid" id="franchiseGrid"></div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; padding-top: 12px; border-top: 1px solid var(--border);">
+              <div style="font-size: 12.5px; color: var(--text-muted);" id="auctionFeedback">
+                Select any franchise above to place a bid.
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <button type="button" id="hammerUnsoldBtn" class="btn btn-crimson">Mark Unsold</button>
+                <button type="button" id="hammerSoldBtn" class="btn btn-emerald" disabled>Hammer Sold</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 style="font-size: 16px;">INR Increment Slab Rules</h3>
+                <div style="font-size: 12px; color: var(--text-muted);">Active tier highlights automatically</div>
+              </div>
+              <span class="badge badge-orange mono">INR (&#8377;)</span>
+            </div>
+
+            <table class="slab-table" aria-label="INR Auction Increment Slabs">
+              <thead>
+                <tr>
+                  <th>Current Bid Band</th>
+                  <th>Default Raise</th>
+                  <th>Toggle Option</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr id="slabRow0">
+                  <td class="mono">Up to &#8377;10,00,000</td>
+                  <td class="mono" style="color: #34d399;">+&#8377;50,000</td>
+                  <td class="mono">+&#8377;25,000</td>
+                </tr>
+                <tr id="slabRow1">
+                  <td class="mono">&#8377;10L to &#8377;20L</td>
+                  <td class="mono" style="color: #34d399;">+&#8377;1,00,000</td>
+                  <td class="mono">Fixed</td>
+                </tr>
+                <tr id="slabRow2">
+                  <td class="mono">&#8377;20L to &#8377;50L</td>
+                  <td class="mono" style="color: #34d399;">+&#8377;2,00,000</td>
+                  <td class="mono">Fixed</td>
+                </tr>
+                <tr id="slabRow3">
+                  <td class="mono">Above &#8377;50,00,000</td>
+                  <td class="mono" style="color: #34d399;">+&#8377;2,50,000</td>
+                  <td class="mono">+&#8377;5,00,000</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div style="margin-top: 16px;">
+              <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 8px;">
+                Recent Hammer Log (Sandbox)
+              </div>
+              <div id="hammerLog" style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--text-muted);">
+                <div>No players resolved in this sandbox session yet.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Role Portals Section -->
+    <section class="section" id="portals">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow">Application Modules</div>
+            <h2 class="section-title">Seven Dedicated Role &amp; Public Portals</h2>
+            <p class="section-desc">
+              Every route enforces server-side RBAC through HTTP-only JWT cookies and shares synchronized state across clients via Server-Sent Events.
+            </p>
+          </div>
+        </div>
+
+        <div class="modules-grid">
+          <article class="module-card">
+            <span class="module-route">/dashboard</span>
+            <h3>Public Broadcast Hub</h3>
+            <p>
+              Live match scorecards with full batting/bowling tables, run-vs-over charts, filterable schedules, live auction stage viewer, points table, and tournament leaderboards.
+            </p>
+            <a href="https://cricscore.cricscore-live.workers.dev/dashboard" target="_blank" rel="noopener noreferrer" class="module-link">
+              Open Broadcast Hub &rarr;
+            </a>
+          </article>
+
+          <article class="module-card">
+            <span class="module-route">/register-player</span>
+            <h3>Player Auction Registration</h3>
+            <p>
+              Public enrollment form with drag-and-drop headshot upload (JPG, PNG, WebP up to 5 MB), honeypot &amp; Turnstile protection, and a 4-stage live status tracker.
+            </p>
+            <a href="https://cricscore.cricscore-live.workers.dev/register-player" target="_blank" rel="noopener noreferrer" class="module-link">
+              Open Registration &rarr;
+            </a>
+          </article>
+
+          <article class="module-card">
+            <span class="module-route">/team</span>
+            <h3>Franchise Team Portal</h3>
+            <p>
+              Dedicated login per franchise displaying team principal, remaining purse, acquired player cards with photos and tournament stats, live match widget, and post-auction CSV/PDF exports.
+            </p>
+            <a href="https://cricscore.cricscore-live.workers.dev/team" target="_blank" rel="noopener noreferrer" class="module-link">
+              Open Team Portal &rarr;
+            </a>
+          </article>
+
+          <article class="module-card">
+            <span class="module-route">/controller</span>
+            <h3>Match Controller Console</h3>
+            <p>
+              Coin toss simulator, quick-action ball-by-ball keypad, free-hit audio siren, undo support, innings transitions, and automatic points table and player record updates.
+            </p>
+            <a href="https://cricscore.cricscore-live.workers.dev/controller" target="_blank" rel="noopener noreferrer" class="module-link">
+              Open Controller &rarr;
+            </a>
+          </article>
+
+          <article class="module-card">
+            <span class="module-route">/auction</span>
+            <h3>Live Auction Console</h3>
+            <p>
+              Full franchise purse tracker, approved player queue with headshots, INR 4-band bid engine, reserve validation, undo last bid, SOLD/UNSOLD hammer, and auction completion lock.
+            </p>
+            <a href="https://cricscore.cricscore-live.workers.dev/auction" target="_blank" rel="noopener noreferrer" class="module-link">
+              Open Auction Console &rarr;
+            </a>
+          </article>
+
+          <article class="module-card">
+            <span class="module-route">/admin</span>
+            <h3>Hardened Admin Command</h3>
+            <p>
+              Protected by mandatory TOTP 2FA. Manage player registration approvals, base prices, franchise logins, controller assignments, tournament desk replies, WhatsApp share cards, and password rotation.
+            </p>
+            <a href="https://cricscore.cricscore-live.workers.dev/admin" target="_blank" rel="noopener noreferrer" class="module-link">
+              Open Admin Sign-In &rarr;
+            </a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture & Security -->
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow">Engineering &amp; Hardening</div>
+            <h2 class="section-title">Zero-Trust API Cloaking &amp; Edge Storage</h2>
+            <p class="section-desc">
+              Designed to keep internal routes, schema details, and credentials off the client bundle while running with low cold-start latency on Cloudflare Workers.
+            </p>
+          </div>
+          <a href="./ARCHITECTURE.md" class="btn btn-secondary">View Full Technical Diagram</a>
+        </div>
+
+        <div class="arch-grid">
+          <div class="card">
+            <h3 style="font-size: 17px; margin-bottom: 14px;">Security Controls Implemented</h3>
+            <ul class="check-list">
+              <li>
+                <span class="check-icon">&#10003;</span>
+                <span><strong>Unified Encrypted RPC Gateway:</strong> Client requests route through a single opaque POST /x/g endpoint with numeric opcodes, rotating stream cipher payloads, 60-second time windows, and single-use anti-replay nonces.</span>
+              </li>
+              <li>
+                <span class="check-icon">&#10003;</span>
+                <span><strong>Password &amp; Session Hardening:</strong> Passwords hashed with bcryptjs (12 rounds), HTTP-only Secure SameSite=Strict JWT cookies, 15-minute lockout after 5 failed attempts, and mandatory TOTP 2FA for administrators.</span>
+              </li>
+              <li>
+                <span class="check-icon">&#10003;</span>
+                <span><strong>Database Integrity &amp; RLS:</strong> PostgreSQL schema applies FORCE ROW LEVEL SECURITY with default-deny anon policies across 14 tables, CHECK constraints on match runs/wickets/overs, and automatic player record sync triggers.</span>
+              </li>
+              <li>
+                <span class="check-icon">&#10003;</span>
+                <span><strong>Edge Persistence:</strong> Runs natively on Cloudflare Workers with D1 SQL storage for tournament state and Workers KV for uploaded team and player media.</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3 style="font-size: 17px; margin-bottom: 14px;">Quick Local &amp; Edge Commands</h3>
+            <pre class="code-block"># 1. Install dependencies and configure environment
+npm install
+cp .env.example .env.local
+
+# 2. Run local development server
+npm run dev
+
+# 3. Verify TypeScript types, lint, and unit tests
+npm run lint
+npm test
+npm run build
+
+# 4. Build and deploy to Cloudflare Workers (vinext)
+npx vite build
+npx cf deploy --prebuilt --secrets-file .cf-secrets.env</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="brand">
+        <img
+          src="./assets/cricscore-mark.webp"
+          alt="Cricscore logo"
+          class="brand-mark"
+          width="32"
+          height="32"
+        />
+        <div class="brand-text">
+          <span class="brand-name" style="font-size: 15px;">Cricscore</span>
+          <span class="brand-tagline">&copy; 2026 Cricscore. All rights reserved.</span>
+        </div>
+      </div>
+
+      <div class="footer-links">
+        <a href="https://cricscore.cricscore-live.workers.dev" target="_blank" rel="noopener noreferrer">Live App</a>
+        <a href="./ARCHITECTURE.md">Architecture</a>
+        <a href="https://cricscore.cricscore-live.workers.dev/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+        <a href="https://cricscore.cricscore-live.workers.dev/terms" target="_blank" rel="noopener noreferrer">Terms</a>
+        <a href="mailto:01fe25bca104@kletech.ac.in">01fe25bca104@kletech.ac.in</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      /* Mobile Drawer Toggle */
+      var mobileBtn = document.getElementById("mobileMenuBtn");
+      var mobileDrawer = document.getElementById("mobileDrawer");
+      if (mobileBtn && mobileDrawer) {
+        mobileBtn.addEventListener("click", function () {
+          var isOpen = mobileDrawer.classList.toggle("open");
+          mobileBtn.setAttribute("aria-expanded", String(isOpen));
+        });
+        var mobileNavItems = mobileDrawer.querySelectorAll(".mobile-nav-item");
+        mobileNavItems.forEach(function (link) {
+          link.addEventListener("click", function () {
+            mobileDrawer.classList.remove("open");
+            mobileBtn.setAttribute("aria-expanded", "false");
+          });
+        });
+      }
+
+      /* =======================================================
+         INTERACTIVE DEMO 1: LIVE BALL-BY-BALL SCORING SANDBOX
+         ======================================================= */
+      var MAX_OVERS = 5;
+      var MAX_LEGAL_BALLS = MAX_OVERS * 6;
+      var MAX_WICKETS = 10;
+      var deliveries = [];
+
+      var scoreTotalEl = document.getElementById("scoreTotal");
+      var scoreStatusLineEl = document.getElementById("scoreStatusLine");
+      var extrasSummaryEl = document.getElementById("extrasSummary");
+      var calloutEl = document.getElementById("eventCallout");
+      var calloutTextEl = document.getElementById("calloutText");
+      var calloutBadgeEl = document.getElementById("calloutBadge");
+      var ballTapeEl = document.getElementById("ballTape");
+      var ballsLeftBadgeEl = document.getElementById("ballsLeftBadge");
+      var projectedScoreEl = document.getElementById("projectedScore");
+      var boundaryRunsEl = document.getElementById("boundaryRuns");
+      var dotBallsEl = document.getElementById("dotBalls");
+      var overChartEl = document.getElementById("overChart");
+      var undoBallBtn = document.getElementById("undoBallBtn");
+      var resetMatchBtn = document.getElementById("resetMatchBtn");
+
+      function formatOvers(legalBalls) {
+        var completeOvers = Math.floor(legalBalls / 6);
+        var remBalls = legalBalls % 6;
+        return completeOvers + "." + remBalls;
+      }
+
+      function computeMatchState() {
+        var runs = 0;
+        var wickets = 0;
+        var legalBalls = 0;
+        var extras = 0;
+        var fours = 0;
+        var sixes = 0;
+        var dots = 0;
+        var overRuns = [0, 0, 0, 0, 0];
+
+        deliveries.forEach(function (ev) {
+          var overIdx = Math.min(Math.floor(legalBalls / 6), MAX_OVERS - 1);
+          runs += ev.runs;
+          overRuns[overIdx] += ev.runs;
+          if (ev.isExtra) extras += ev.runs;
+          if (ev.type === "4") fours += 1;
+          if (ev.type === "6") sixes += 1;
+          if (ev.type === "0") dots += 1;
+          if (ev.isWicket) wickets += 1;
+          if (ev.isLegal) legalBalls += 1;
+        });
+
+        var oversFloat = legalBalls / 6;
+        var crr = oversFloat > 0 ? runs / oversFloat : 0;
+        var projected = oversFloat > 0 ? Math.round(crr * MAX_OVERS) : 0;
+        return {
+          runs: runs,
+          wickets: wickets,
+          legalBalls: legalBalls,
+          extras: extras,
+          fours: fours,
+          sixes: sixes,
+          dots: dots,
+          crr: crr,
+          projected: projected,
+          overRuns: overRuns,
+          isComplete: legalBalls >= MAX_LEGAL_BALLS || wickets >= MAX_WICKETS
+        };
+      }
+
+      function renderOverChart(overRuns, currentOverIdx) {
+        var maxVal = Math.max.apply(null, overRuns.concat([12]));
+        var chartWidth = 420;
+        var chartHeight = 200;
+        var padLeft = 36;
+        var padRight = 18;
+        var padTop = 22;
+        var padBottom = 32;
+        var plotW = chartWidth - padLeft - padRight;
+        var plotH = chartHeight - padTop - padBottom;
+        var barSlot = plotW / MAX_OVERS;
+        var barW = Math.min(44, barSlot * 0.56);
+
+        var svgParts = [];
+        for (var g = 0; g <= 3; g++) {
+          var yVal = padTop + (plotH / 3) * g;
+          var labelVal = Math.round(maxVal - (maxVal / 3) * g);
+          svgParts.push(
+            '<line x1="' + padLeft + '" y1="' + yVal.toFixed(1) + '" x2="' + (chartWidth - padRight) + '" y2="' + yVal.toFixed(1) + '" stroke="#1F2937" stroke-width="1" />'
+          );
+          svgParts.push(
+            '<text x="' + (padLeft - 8) + '" y="' + (yVal + 4).toFixed(1) + '" text-anchor="end" fill="#94A3B8" font-family="JetBrains Mono, monospace" font-size="10">' + labelVal + "</text>"
+          );
+        }
+
+        overRuns.forEach(function (val, idx) {
+          var h = maxVal > 0 ? (val / maxVal) * plotH : 0;
+          var x = padLeft + idx * barSlot + (barSlot - barW) / 2;
+          var y = padTop + plotH - h;
+          var fill = idx === currentOverIdx ? "#2563EB" : val >= 12 ? "#10B981" : "#334155";
+          svgParts.push(
+            '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + Math.max(h, 2).toFixed(1) + '" rx="4" fill="' + fill + '" />'
+          );
+          svgParts.push(
+            '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (y - 6).toFixed(1) + '" text-anchor="middle" fill="#F8FAFC" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600">' + val + "</text>"
+          );
+          svgParts.push(
+            '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (chartHeight - 10) + '" text-anchor="middle" fill="#94A3B8" font-family="JetBrains Mono, monospace" font-size="11">Ov ' + (idx + 1) + "</text>"
+          );
+        });
+
+        overChartEl.innerHTML = svgParts.join("");
+      }
+
+      function renderScoringSandbox(lastEvent) {
+        var state = computeMatchState();
+        scoreTotalEl.textContent = state.runs + "/" + state.wickets;
+        scoreStatusLineEl.textContent =
+          "Overs: " + formatOvers(state.legalBalls) + " / " + MAX_OVERS + ".0 | Current Run Rate: " + state.crr.toFixed(2);
+        extrasSummaryEl.textContent =
+          "Extras: " + state.extras + " | 4s: " + state.fours + " | 6s: " + state.sixes;
+        ballsLeftBadgeEl.textContent = Math.max(0, MAX_LEGAL_BALLS - state.legalBalls) + " Balls Left";
+        projectedScoreEl.textContent = String(state.projected);
+        boundaryRunsEl.textContent = String(state.fours * 4 + state.sixes * 6);
+        dotBallsEl.textContent = String(state.dots);
+        undoBallBtn.disabled = deliveries.length === 0;
+
+        calloutEl.className = "callout-strip";
+        if (state.isComplete) {
+          calloutEl.classList.add("callout-extra");
+          calloutTextEl.textContent = "Innings complete at " + state.runs + "/" + state.wickets + " in " + formatOvers(state.legalBalls) + " overs. Click Reset Innings to bowl again.";
+          calloutBadgeEl.textContent = "COMPLETE";
+        } else if (!lastEvent) {
+          calloutTextEl.textContent = "Ready for first delivery. Click any scoring key below.";
+          calloutBadgeEl.textContent = "READY";
+        } else if (lastEvent.type === "4") {
+          calloutEl.classList.add("callout-four");
+          calloutTextEl.textContent = "Boundary struck along the turf for 4 runs.";
+          calloutBadgeEl.textContent = "FOUR";
+        } else if (lastEvent.type === "6") {
+          calloutEl.classList.add("callout-six");
+          calloutTextEl.textContent = "Maximum over the rope for 6 runs.";
+          calloutBadgeEl.textContent = "SIX";
+        } else if (lastEvent.type === "W") {
+          calloutEl.classList.add("callout-wicket");
+          calloutTextEl.textContent = "Wicket fallen. Bowler strikes and advances the over.";
+          calloutBadgeEl.textContent = "WICKET";
+        } else if (lastEvent.type === "WD") {
+          calloutEl.classList.add("callout-extra");
+          calloutTextEl.textContent = "Wide signaled (+1 extra). Delivery must be re-bowled.";
+          calloutBadgeEl.textContent = "WIDE";
+        } else if (lastEvent.type === "NB") {
+          calloutEl.classList.add("callout-extra");
+          calloutTextEl.textContent = "No Ball called (+1 extra). Next legal ball is a Free Hit.";
+          calloutBadgeEl.textContent = "NO BALL";
+        } else if (lastEvent.type === "B") {
+          calloutTextEl.textContent = "Bye taken (+1 extra). Legal delivery counted.";
+          calloutBadgeEl.textContent = "BYE";
+        } else {
+          calloutTextEl.textContent = lastEvent.runs === 0 ? "Dot ball bowled." : lastEvent.runs + " run(s) added off the bat.";
+          calloutBadgeEl.textContent = "+" + lastEvent.runs;
+        }
+
+        if (deliveries.length === 0) {
+          ballTapeEl.innerHTML = '<span style="font-size: 12.5px; color: var(--text-muted);">No balls bowled yet.</span>';
+        } else {
+          var recent = deliveries.slice(-14);
+          ballTapeEl.innerHTML = recent
+            .map(function (ev) {
+              var cls = "ball-chip";
+              if (ev.type === "4") cls += " four";
+              else if (ev.type === "6") cls += " six";
+              else if (ev.type === "W") cls += " wicket";
+              else if (ev.type === "WD") cls += " wide";
+              else if (ev.type === "NB") cls += " noball";
+              return '<span class="' + cls + '">' + ev.label + "</span>";
+            })
+            .join("");
+        }
+
+        var currentOverIdx = Math.min(Math.floor(state.legalBalls / 6), MAX_OVERS - 1);
+        renderOverChart(state.overRuns, currentOverIdx);
+      }
+
+      document.querySelectorAll("[data-delivery]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var state = computeMatchState();
+          if (state.isComplete) return;
+          var code = btn.getAttribute("data-delivery");
+          var ev;
+          if (code === "WD") ev = { type: "WD", label: "1Wd", runs: 1, isLegal: false, isExtra: true, isWicket: false };
+          else if (code === "NB") ev = { type: "NB", label: "1Nb", runs: 1, isLegal: false, isExtra: true, isWicket: false };
+          else if (code === "B") ev = { type: "B", label: "1B", runs: 1, isLegal: true, isExtra: true, isWicket: false };
+          else if (code === "W") ev = { type: "W", label: "W", runs: 0, isLegal: true, isExtra: false, isWicket: true };
+          else {
+            var r = parseInt(code, 10);
+            ev = { type: String(r), label: String(r), runs: r, isLegal: true, isExtra: false, isWicket: false };
+          }
+          deliveries.push(ev);
+          renderScoringSandbox(ev);
+        });
+      });
+
+      undoBallBtn.addEventListener("click", function () {
+        if (deliveries.length === 0) return;
+        deliveries.pop();
+        renderScoringSandbox(deliveries[deliveries.length - 1] || null);
+      });
+
+      resetMatchBtn.addEventListener("click", function () {
+        deliveries = [];
+        renderScoringSandbox(null);
+      });
+
+      renderScoringSandbox(null);
+
+      /* =======================================================
+         INTERACTIVE DEMO 2: INR PRICE-BAND AUCTION SIMULATOR
+         ======================================================= */
+      var SAMPLE_PLAYERS = [
+        { name: "Sample Player 01", role: "ALL-ROUNDER", meta: "Right-Hand Bat | Right-Arm Medium", basePrice: 200000 },
+        { name: "Sample Player 02", role: "BATTER", meta: "Left-Hand Bat | Top Order", basePrice: 1000000 },
+        { name: "Sample Player 03", role: "BOWLER", meta: "Right-Arm Fast | Death Specialist", basePrice: 2000000 },
+        { name: "Sample Player 04", role: "WICKET-KEEPER", meta: "Right-Hand Bat | Finisher", basePrice: 500000 }
+      ];
+
+      function createInitialFranchises() {
+        return [
+          { id: "f1", name: "Franchise Alpha", short: "ALP", purse: 10000000, squad: 0 },
+          { id: "f2", name: "Franchise Beta", short: "BET", purse: 10000000, squad: 0 },
+          { id: "f3", name: "Franchise Gamma", short: "GAM", purse: 10000000, squad: 0 }
+        ];
+      }
+
+      var auctionState = {
+        playerIndex: 0,
+        franchises: createInitialFranchises(),
+        currentBid: SAMPLE_PLAYERS[0].basePrice,
+        highestBidderId: null,
+        bidHistory: [],
+        hammerHistory: [],
+        lowBandStep: 50000,
+        highBandStep: 250000
+      };
+
+      function formatINR(amount) {
+        return "\u20B9" + amount.toLocaleString("en-IN");
+      }
+
+      function getIncrementForBid(currentBid, lowStep, highStep) {
+        if (currentBid <= 1000000) return { step: lowStep, slabIndex: 0, label: "Up to \u20B910L" };
+        if (currentBid <= 2000000) return { step: 100000, slabIndex: 1, label: "\u20B910L to \u20B920L" };
+        if (currentBid <= 5000000) return { step: 200000, slabIndex: 2, label: "\u20B920L to \u20B950L" };
+        return { step: highStep, slabIndex: 3, label: "Above \u20B950L" };
+      }
+
+      function getNextBidAmount() {
+        var player = SAMPLE_PLAYERS[auctionState.playerIndex];
+        if (!auctionState.highestBidderId) {
+          return player.basePrice;
+        }
+        var info = getIncrementForBid(auctionState.currentBid, auctionState.lowBandStep, auctionState.highBandStep);
+        return auctionState.currentBid + info.step;
+      }
+
+      var auctionPlayerRoleEl = document.getElementById("auctionPlayerRole");
+      var auctionPlayerNameEl = document.getElementById("auctionPlayerName");
+      var auctionPlayerMetaEl = document.getElementById("auctionPlayerMeta");
+      var currentBidDisplayEl = document.getElementById("currentBidDisplay");
+      var highestBidderDisplayEl = document.getElementById("highestBidderDisplay");
+      var activeSlabBadgeEl = document.getElementById("activeSlabBadge");
+      var nextBidPreviewEl = document.getElementById("nextBidPreview");
+      var franchiseGridEl = document.getElementById("franchiseGrid");
+      var auctionFeedbackEl = document.getElementById("auctionFeedback");
+      var hammerLogEl = document.getElementById("hammerLog");
+      var undoBidBtn = document.getElementById("undoBidBtn");
+      var resetAuctionBtn = document.getElementById("resetAuctionBtn");
+      var hammerSoldBtn = document.getElementById("hammerSoldBtn");
+      var hammerUnsoldBtn = document.getElementById("hammerUnsoldBtn");
+      var low50Btn = document.getElementById("low50Btn");
+      var low25Btn = document.getElementById("low25Btn");
+      var high250Btn = document.getElementById("high250Btn");
+      var high500Btn = document.getElementById("high500Btn");
+
+      function renderAuction(feedbackMsg) {
+        var player = SAMPLE_PLAYERS[auctionState.playerIndex];
+        var nextBid = getNextBidAmount();
+        var slabInfo = getIncrementForBid(auctionState.currentBid, auctionState.lowBandStep, auctionState.highBandStep);
+
+        auctionPlayerRoleEl.textContent = player.role;
+        auctionPlayerNameEl.textContent = player.name;
+        auctionPlayerMetaEl.textContent = player.meta + " | Base Price: " + formatINR(player.basePrice);
+        currentBidDisplayEl.textContent = formatINR(auctionState.currentBid);
+
+        var leadingFranchise = auctionState.franchises.find(function (f) {
+          return f.id === auctionState.highestBidderId;
+        });
+        highestBidderDisplayEl.textContent = leadingFranchise
+          ? "Highest Bidder: " + leadingFranchise.name
+          : "Opening at base price (no bids placed)";
+
+        activeSlabBadgeEl.textContent = "Slab: " + slabInfo.label + " | Raise: +" + formatINR(slabInfo.step);
+        nextBidPreviewEl.textContent = "Next Bid: " + formatINR(nextBid);
+
+        for (var i = 0; i < 4; i++) {
+          var row = document.getElementById("slabRow" + i);
+          if (row) {
+            row.className = i === slabInfo.slabIndex ? "active-slab" : "";
+          }
+        }
+
+        undoBidBtn.disabled = auctionState.bidHistory.length === 0;
+        hammerSoldBtn.disabled = !auctionState.highestBidderId;
+
+        if (feedbackMsg) {
+          auctionFeedbackEl.textContent = feedbackMsg;
+        }
+
+        franchiseGridEl.innerHTML = auctionState.franchises
+          .map(function (f) {
+            var isLeading = f.id === auctionState.highestBidderId;
+            var canAfford = f.purse >= nextBid;
+            var disabled = isLeading || !canAfford;
+            var btnLabel = isLeading
+              ? "Leading Bid"
+              : !canAfford
+              ? "Purse Exceeded"
+              : "Bid " + formatINR(nextBid);
+            return (
+              '<div class="franchise-card ' + (isLeading ? "leading" : "") + '">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+              '<strong style="font-size:13.5px;">' + f.name + "</strong>" +
+              '<span class="mono" style="font-size:11px;color:var(--text-muted);">Squad: ' + f.squad + "</span>" +
+              "</div>" +
+              '<div class="mono" style="font-size:13px;color:#34d399;font-weight:700;">' + formatINR(f.purse) + "</div>" +
+              '<button type="button" class="btn ' + (isLeading ? "btn-orange" : "btn-primary") + '" data-bid-team="' + f.id + '" ' + (disabled ? "disabled" : "") + ' style="width:100%;padding:8px 10px;font-size:12px;">' +
+              btnLabel +
+              "</button>" +
+              "</div>"
+            );
+          })
+          .join("");
+
+        franchiseGridEl.querySelectorAll("[data-bid-team]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var teamId = btn.getAttribute("data-bid-team");
+            placeSampleBid(teamId);
+          });
+        });
+
+        if (auctionState.hammerHistory.length === 0) {
+          hammerLogEl.innerHTML = "<div>No players resolved in this sandbox session yet.</div>";
+        } else {
+          hammerLogEl.innerHTML = auctionState.hammerHistory
+            .slice(-5)
+            .reverse()
+            .map(function (item) {
+              var color = item.status === "SOLD" ? "#34d399" : "#f87171";
+              return (
+                '<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 10px;background-color:var(--bg);border:1px solid var(--border);border-radius:6px;">' +
+                '<span style="color:var(--text-primary);font-weight:600;">' + item.player + "</span>" +
+                '<span class="mono" style="color:' + color + ';">' + item.detail + "</span>" +
+                "</div>"
+              );
+            })
+            .join("");
+        }
+      }
+
+      function placeSampleBid(teamId) {
+        var team = auctionState.franchises.find(function (f) {
+          return f.id === teamId;
+        });
+        if (!team) return;
+        var nextBid = getNextBidAmount();
+        if (team.purse < nextBid) {
+          renderAuction(team.name + " does not have sufficient remaining purse.");
+          return;
+        }
+        auctionState.bidHistory.push({
+          prevBid: auctionState.currentBid,
+          prevBidderId: auctionState.highestBidderId
+        });
+        auctionState.currentBid = nextBid;
+        auctionState.highestBidderId = team.id;
+        renderAuction(team.name + " placed a bid of " + formatINR(nextBid) + ".");
+      }
+
+      function advanceNextPlayer() {
+        auctionState.playerIndex = (auctionState.playerIndex + 1) % SAMPLE_PLAYERS.length;
+        auctionState.currentBid = SAMPLE_PLAYERS[auctionState.playerIndex].basePrice;
+        auctionState.highestBidderId = null;
+        auctionState.bidHistory = [];
+      }
+
+      undoBidBtn.addEventListener("click", function () {
+        if (auctionState.bidHistory.length === 0) return;
+        var prev = auctionState.bidHistory.pop();
+        auctionState.currentBid = prev.prevBid;
+        auctionState.highestBidderId = prev.prevBidderId;
+        renderAuction("Last bid reverted.");
+      });
+
+      hammerSoldBtn.addEventListener("click", function () {
+        if (!auctionState.highestBidderId) return;
+        var team = auctionState.franchises.find(function (f) {
+          return f.id === auctionState.highestBidderId;
+        });
+        var player = SAMPLE_PLAYERS[auctionState.playerIndex];
+        if (!team) return;
+        team.purse -= auctionState.currentBid;
+        team.squad += 1;
+        auctionState.hammerHistory.push({
+          status: "SOLD",
+          player: player.name,
+          detail: "SOLD to " + team.short + " for " + formatINR(auctionState.currentBid)
+        });
+        advanceNextPlayer();
+        renderAuction(player.name + " sold to " + team.name + ". Next player queued.");
+      });
+
+      hammerUnsoldBtn.addEventListener("click", function () {
+        var player = SAMPLE_PLAYERS[auctionState.playerIndex];
+        auctionState.hammerHistory.push({
+          status: "UNSOLD",
+          player: player.name,
+          detail: "UNSOLD"
+        });
+        advanceNextPlayer();
+        renderAuction(player.name + " marked unsold. Next player queued.");
+      });
+
+      resetAuctionBtn.addEventListener("click", function () {
+        auctionState.playerIndex = 0;
+        auctionState.franchises = createInitialFranchises();
+        auctionState.currentBid = SAMPLE_PLAYERS[0].basePrice;
+        auctionState.highestBidderId = null;
+        auctionState.bidHistory = [];
+        auctionState.hammerHistory = [];
+        renderAuction("Auction sandbox reset.");
+      });
+
+      low50Btn.addEventListener("click", function () {
+        auctionState.lowBandStep = 50000;
+        low50Btn.classList.add("active");
+        low25Btn.classList.remove("active");
+        renderAuction("Low band raise set to +\u20B950,000.");
+      });
+
+      low25Btn.addEventListener("click", function () {
+        auctionState.lowBandStep = 25000;
+        low25Btn.classList.add("active");
+        low50Btn.classList.remove("active");
+        renderAuction("Low band raise set to +\u20B925,000.");
+      });
+
+      high250Btn.addEventListener("click", function () {
+        auctionState.highBandStep = 250000;
+        high250Btn.classList.add("active");
+        high500Btn.classList.remove("active");
+        renderAuction("High band raise set to +\u20B92,50,000.");
+      });
+
+      high500Btn.addEventListener("click", function () {
+        auctionState.highBandStep = 500000;
+        high500Btn.classList.add("active");
+        high250Btn.classList.remove("active");
+        renderAuction("High band raise set to +\u20B95,00,000.");
+      });
+
+      renderAuction("Select any franchise above to place a bid.");
+    })();
+  </script>
+</body>
+</html>
