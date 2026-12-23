@@ -1,10 +1,18 @@
+import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  attachRefreshCookie,
+  attachSessionCookie,
+  REFRESH_COOKIE_NAME,
   SESSION_COOKIE_NAME,
+  signRefreshToken,
+  signSessionToken,
+  verifyRefreshToken,
   verifySessionToken,
 } from "@/lib/security/jwt";
 import { GATE_COOKIE } from "@/lib/security/envelope";
-import type { UserRole } from "@/types";
+import { supabaseUserToSessionPayload } from "@/lib/supabase/rbac";
+import type { SessionPayload, UserRole } from "@/types";
 
 interface RouteRule {
   prefix: string;
@@ -17,6 +25,8 @@ const PROTECTED_PAGE_ROUTES: RouteRule[] = [
   { prefix: "/team", roles: ["TEAM", "ADMIN"], requireAdmin2FA: true },
   { prefix: "/controller", roles: ["CONTROLLER", "ADMIN"], requireAdmin2FA: true },
   { prefix: "/auction", roles: ["CONTROLLER", "ADMIN"], requireAdmin2FA: true },
+  { prefix: "/register-player", roles: ["USER", "TEAM", "CONTROLLER", "ADMIN"], requireAdmin2FA: true },
+  { prefix: "/account", roles: ["USER", "TEAM", "CONTROLLER", "ADMIN"], requireAdmin2FA: true },
 ];
 
 // Common vulnerability scanner / recon probe paths -> immediate stealth 404
@@ -60,6 +70,10 @@ function extractClientIp(request: NextRequest): string {
 }
 
 function matchPageRule(pathname: string): RouteRule | null {
+  // /auction/live is the dedicated spectator & registered-player auction room
+  if (pathname === "/auction/live" || pathname.startsWith("/auction/live/")) {
+    return null;
+  }
   for (const rule of PROTECTED_PAGE_ROUTES) {
     if (pathname === rule.prefix || pathname.startsWith(`${rule.prefix}/`)) {
       return rule;
@@ -166,6 +180,129 @@ function verifySameOriginGateway(request: NextRequest): boolean {
     return false;
   }
   return true;
+}
+
+function resolveSupabaseEdgeConfig(): { url: string; anonKey: string } | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (
+    !url ||
+    !anonKey ||
+    url.includes("your-project-id") ||
+    anonKey.includes("your-supabase")
+  ) {
+    return null;
+  }
+  return { url, anonKey };
+}
+
+interface PendingCookie {
+  name: string;
+  value: string;
+  options?: Record<string, unknown>;
+}
+
+/**
+ * Refreshes expired Supabase SSR access tokens using the refresh token cookie
+ * and cryptographically verifies the user server-side via `supabase.auth.getUser()`
+ * (never `getSession()`).
+ *
+ * When `isAdminRoute` is true (`/admin/**`), silent auto-refresh is strictly disabled:
+ * if Supabase attempts to refresh an expired access token, the session is treated as
+ * expired so the admin must explicitly re-authenticate.
+ */
+async function refreshSupabaseSession(
+  request: NextRequest,
+  isAdminRoute: boolean
+): Promise<{
+  response: NextResponse;
+  supabaseSession: SessionPayload | null;
+  pendingCookies: PendingCookie[];
+}> {
+  let response = NextResponse.next({ request });
+  const pendingCookies: PendingCookie[] = [];
+
+  const cfg = resolveSupabaseEdgeConfig();
+  if (!cfg) {
+    return { response, supabaseSession: null, pendingCookies };
+  }
+
+  const hasSupabaseCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith("sb-"));
+  const isProtected = matchPageRule(request.nextUrl.pathname) !== null;
+  if (!hasSupabaseCookie && !isProtected) {
+    return { response, supabaseSession: null, pendingCookies };
+  }
+
+  const secure = isHttpsRequest(request);
+  let attemptedAdminRefresh = false;
+
+  const supabase = createServerClient(cfg.url, cfg.anonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        if (isAdminRoute) {
+          // Strict Admin policy: never silently persist refreshed tokens on /admin/**
+          attemptedAdminRefresh = true;
+          return;
+        }
+        for (const { name, value } of cookiesToSet) {
+          request.cookies.set(name, value);
+        }
+        response = NextResponse.next({ request });
+        pendingCookies.length = 0;
+        for (const { name, value, options } of cookiesToSet) {
+          pendingCookies.push({ name, value, options });
+          response.cookies.set(name, value, {
+            ...options,
+            httpOnly: true,
+            sameSite: "strict",
+            secure,
+          });
+        }
+      },
+    },
+  });
+
+  try {
+    // Always verify server-side with getUser() (never trust getSession() cookie data directly)
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+
+    if (error || !user || attemptedAdminRefresh) {
+      return { response, supabaseSession: null, pendingCookies };
+    }
+
+    return {
+      response,
+      supabaseSession: supabaseUserToSessionPayload(user),
+      pendingCookies,
+    };
+  } catch {
+    return { response, supabaseSession: null, pendingCookies };
+  }
+}
+
+function applyPendingCookies(
+  request: NextRequest,
+  target: NextResponse,
+  pendingCookies: PendingCookie[]
+): NextResponse {
+  const secure = isHttpsRequest(request);
+  for (const { name, value, options } of pendingCookies) {
+    target.cookies.set(name, value, {
+      ...options,
+      httpOnly: true,
+      sameSite: "strict",
+      secure,
+    });
+  }
+  return target;
 }
 
 export async function middleware(request: NextRequest) {
@@ -333,24 +470,58 @@ export async function middleware(request: NextRequest) {
   }
 
   // ---------------------------------------------------------------------------
-  // 5. PAGE ROUTES: RBAC + GATE COOKIE ISSUANCE
+  // 5. PAGE ROUTES: ROLE-DIFFERENTIATED TOKEN REFRESH + RBAC + GATE COOKIE
   // ---------------------------------------------------------------------------
-  const pageRule = matchPageRule(pathname);
-  if (pageRule) {
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+  const { response, supabaseSession, pendingCookies } =
+    await refreshSupabaseSession(request, isAdminRoute);
+
+  // Seamless rotating refresh for standard (non-ADMIN) users when 1h access JWT expired
+  let rotatedAccessToken: string | null = null;
+  let rotatedRefreshToken: string | null = null;
+  let rotatedRole: UserRole | null = null;
+  let customSession: SessionPayload | null = null;
+  let failureReason = "auth_required";
+
+  if (!supabaseSession) {
     const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-    if (!token) {
-      const loginUrl = new URL("/login", request.url);
-      loginUrl.searchParams.set("next", pathname);
-      loginUrl.searchParams.set("reason", "auth_required");
-      return ensureGateCookie(request, NextResponse.redirect(loginUrl));
+    if (token) {
+      customSession = await verifySessionToken(token);
+      if (!customSession) {
+        failureReason = "session_expired";
+      }
     }
 
-    const session = await verifySessionToken(token);
+    // Standard users (USER / TEAM / CONTROLLER) seamlessly refresh via rotating refresh token;
+    // ADMIN sessions are strictly access-token-only and NEVER auto-refresh on /admin/**.
+    if (!customSession && !isAdminRoute) {
+      const refreshCookie = request.cookies.get(REFRESH_COOKIE_NAME)?.value;
+      if (refreshCookie) {
+        const refreshed = await verifyRefreshToken(refreshCookie);
+        if (refreshed && refreshed.role !== "ADMIN") {
+          customSession = refreshed;
+          rotatedAccessToken = await signSessionToken(refreshed);
+          rotatedRefreshToken = await signRefreshToken(refreshed);
+          rotatedRole = refreshed.role;
+        }
+      }
+    }
+  }
+
+  const pageRule = matchPageRule(pathname);
+  if (pageRule) {
+    const session: SessionPayload | null = supabaseSession ?? customSession;
+
     if (!session) {
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("next", pathname);
-      loginUrl.searchParams.set("reason", "session_expired");
-      return ensureGateCookie(request, NextResponse.redirect(loginUrl));
+      loginUrl.searchParams.set("reason", failureReason);
+      const redirectRes = applyPendingCookies(
+        request,
+        NextResponse.redirect(loginUrl),
+        pendingCookies
+      );
+      return ensureGateCookie(request, redirectRes);
     }
 
     if (
@@ -361,16 +532,31 @@ export async function middleware(request: NextRequest) {
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("next", pathname);
       loginUrl.searchParams.set("reason", "admin_2fa_required");
-      return ensureGateCookie(request, NextResponse.redirect(loginUrl));
+      const redirectRes = applyPendingCookies(
+        request,
+        NextResponse.redirect(loginUrl),
+        pendingCookies
+      );
+      return ensureGateCookie(request, redirectRes);
     }
 
     if (!pageRule.roles.includes(session.role)) {
       const dashboardUrl = new URL("/dashboard", request.url);
-      return ensureGateCookie(request, NextResponse.redirect(dashboardUrl));
+      const redirectRes = applyPendingCookies(
+        request,
+        NextResponse.redirect(dashboardUrl),
+        pendingCookies
+      );
+      return ensureGateCookie(request, redirectRes);
     }
   }
 
-  return ensureGateCookie(request, NextResponse.next());
+  if (rotatedAccessToken && rotatedRefreshToken && rotatedRole) {
+    attachSessionCookie(response, rotatedAccessToken, request.url, rotatedRole);
+    attachRefreshCookie(response, rotatedRefreshToken, request.url);
+  }
+
+  return ensureGateCookie(request, response);
 }
 
 export const config = {

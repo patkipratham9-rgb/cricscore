@@ -14,7 +14,10 @@ import {
   ShieldCheck,
   UserPlus,
 } from "lucide-react";
+import { DataUsageDisclosure } from "@/components/DataUsageDisclosure";
+import { LegalAgeConsentFields } from "@/components/LegalAgeConsentFields";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
+import { validateComplianceSubmission } from "@/lib/compliance";
 import {
   apiFetch,
   OP_AUTH_LOGIN,
@@ -35,6 +38,10 @@ function LoginFormContent() {
   const [regEmail, setRegEmail] = useState("");
   const [regDisplayName, setRegDisplayName] = useState("");
   const [regPassword, setRegPassword] = useState("");
+  const [regDob, setRegDob] = useState("");
+  const [regAcceptedTerms, setRegAcceptedTerms] = useState(false);
+  const [regGuardianConsent, setRegGuardianConsent] = useState(false);
+  const [regGuardianEmail, setRegGuardianEmail] = useState("");
 
   // Anti-bot honeypot trap fields (never visible to humans)
   const [honeypotWebsite, setHoneypotWebsite] = useState("");
@@ -61,6 +68,10 @@ function LoginFormContent() {
     session_expired: "Your session expired. Sign in again to continue.",
     admin_2fa_required:
       "Administrator access requires password verification plus 6-digit TOTP 2FA.",
+    account_deleted:
+      "Your account and associated personal data have been permanently deleted.",
+    password_changed:
+      "Admin password updated and previous sessions were invalidated. Sign in with your new password.",
   };
 
   async function handleLoginSubmit(e: React.FormEvent) {
@@ -143,9 +154,21 @@ function LoginFormContent() {
     }
   }
 
+  const regCompliance = validateComplianceSubmission({
+    acceptedTerms: regAcceptedTerms,
+    dateOfBirth: regDob,
+    guardianConsent: regGuardianConsent,
+    guardianEmail: regGuardianEmail,
+    requireAgeOrDob: true,
+  });
+
   async function handleRegisterSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!regCompliance.ok) {
+      setError(regCompliance.error);
+      return;
+    }
     if (!turnstileToken) {
       setError("Please complete the human verification (Turnstile) check first.");
       return;
@@ -161,6 +184,10 @@ function LoginFormContent() {
           email: regEmail,
           displayName: regDisplayName,
           password: regPassword,
+          dateOfBirth: regDob,
+          acceptedTerms: regAcceptedTerms,
+          guardianConsent: regGuardianConsent,
+          guardianEmail: regGuardianEmail.trim() || undefined,
           turnstileToken,
           website: honeypotWebsite,
           company_fax: honeypotFax,
@@ -268,7 +295,13 @@ function LoginFormContent() {
 
           {/* Reason / Info / Error Alerts */}
           {reason && reasonBanner[reason] && !error && !requires2FA && (
-            <div className="mt-4 rounded-xl border border-[#EA580C]/40 bg-[#EA580C]/10 p-3 text-xs text-[#EA580C]">
+            <div
+              className={`mt-4 rounded-xl border p-3 text-xs font-medium ${
+                reason === "account_deleted" || reason === "password_changed"
+                  ? "border-[#059669]/40 bg-[#059669]/10 text-[#059669]"
+                  : "border-[#EA580C]/40 bg-[#EA580C]/10 text-[#EA580C]"
+              }`}
+            >
               {reasonBanner[reason]}
             </div>
           )}
@@ -509,6 +542,20 @@ function LoginFormContent() {
                 </div>
               </div>
 
+              <LegalAgeConsentFields
+                showDobInput
+                dateOfBirth={regDob}
+                onDateOfBirthChange={setRegDob}
+                acceptedTerms={regAcceptedTerms}
+                onAcceptedTermsChange={setRegAcceptedTerms}
+                guardianConsent={regGuardianConsent}
+                onGuardianConsentChange={setRegGuardianConsent}
+                guardianEmail={regGuardianEmail}
+                onGuardianEmailChange={setRegGuardianEmail}
+              />
+
+              <DataUsageDisclosure variant="signup" />
+
               <TurnstileWidget
                 onVerify={setTurnstileToken}
                 resetSignal={turnstileReset}
@@ -516,8 +563,8 @@ function LoginFormContent() {
 
               <button
                 type="submit"
-                disabled={loading}
-                className="broadcast-btn-primary w-full"
+                disabled={loading || !regCompliance.ok}
+                className="broadcast-btn-primary w-full disabled:cursor-not-allowed disabled:opacity-55"
               >
                 <UserPlus className="h-4 w-4" />
                 <span>{loading ? "Hashing & Creating..." : "Create Fan Account"}</span>

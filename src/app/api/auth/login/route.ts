@@ -3,8 +3,10 @@ import QRCode from "qrcode";
 import { z } from "zod";
 import {
   attachPending2FACookie,
+  attachRefreshCookie,
   attachSessionCookie,
   signPending2FAToken,
+  signRefreshToken,
   signSessionToken,
 } from "@/lib/security/jwt";
 import { verifyPassword } from "@/lib/security/password";
@@ -178,7 +180,7 @@ export async function POST(request: NextRequest) {
       clearIpRateLimit(ip, "login"),
     ]);
 
-    const token = await signSessionToken({
+    const sessionPayload = {
       sub: user.id,
       username: user.username,
       email: user.email,
@@ -186,7 +188,11 @@ export async function POST(request: NextRequest) {
       displayName: user.display_name,
       teamId: user.team_id,
       twoFactorVerified: false,
-    });
+    };
+    const [token, refreshToken] = await Promise.all([
+      signSessionToken(sessionPayload),
+      signRefreshToken(sessionPayload),
+    ]);
 
     const redirectTo =
       user.role === "TEAM"
@@ -200,7 +206,8 @@ export async function POST(request: NextRequest) {
       user: sanitizeUser(user),
       redirectTo,
     });
-    attachSessionCookie(response, token, request.url);
+    attachSessionCookie(response, token, request.url, user.role);
+    attachRefreshCookie(response, refreshToken, request.url);
     return response;
   } catch (err) {
     console.error("Login error:", err);

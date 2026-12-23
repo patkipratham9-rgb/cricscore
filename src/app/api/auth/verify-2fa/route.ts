@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   attachSessionCookie,
   PENDING_2FA_COOKIE_NAME,
+  REFRESH_COOKIE_NAME,
   shouldUseSecureCookie,
   signSessionToken,
   verifyPending2FAToken,
@@ -133,7 +134,15 @@ export async function POST(request: NextRequest) {
       redirectTo: "/admin",
     });
 
-    attachSessionCookie(response, sessionToken, request.url);
+    // Strict access-token-only session for ADMIN (never attach a refresh cookie)
+    attachSessionCookie(response, sessionToken, request.url, "ADMIN");
+    response.cookies.set(REFRESH_COOKIE_NAME, "", {
+      httpOnly: true,
+      secure: shouldUseSecureCookie(request.url),
+      sameSite: "lax",
+      path: "/",
+      maxAge: 0,
+    });
     response.cookies.set(PENDING_2FA_COOKIE_NAME, "", {
       httpOnly: true,
       secure: shouldUseSecureCookie(request.url),

@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@/components/Analytics";
+import { CookieConsentProvider } from "@/components/CookieConsent";
 import { JsonLd } from "@/components/JsonLd";
+import { MotionProvider } from "@/components/MotionProvider";
 import { SecurityShield } from "@/components/SecurityShield";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import {
   buildOrganizationJsonLd,
   getSiteUrl,
@@ -92,8 +95,12 @@ export default function RootLayout({
       <body className="min-h-screen bg-[#F4F6FA] font-sans text-[#0F172A]">
         <JsonLd data={buildOrganizationJsonLd()} />
         <SecurityShield />
-        <Analytics />
-        {children}
+        <ThemeProvider>
+          <CookieConsentProvider>
+            <Analytics />
+            <MotionProvider>{children}</MotionProvider>
+          </CookieConsentProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

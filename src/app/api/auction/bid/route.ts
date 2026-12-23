@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/security/auth-guard";
-import { placeAuctionBid } from "@/lib/store";
+import { AuctionEligibilityError, placeAuctionBid } from "@/lib/store";
 
 const bidSchema = z.object({
   playerId: z.string().uuid("Valid player ID required."),
@@ -43,6 +43,12 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
+    if (err instanceof AuctionEligibilityError) {
+      return NextResponse.json(
+        { error: err.message, code: err.code },
+        { status: err.statusCode }
+      );
+    }
     const msg = err instanceof Error ? err.message : "Failed to place bid.";
     return NextResponse.json({ error: msg }, { status: 400 });
   }

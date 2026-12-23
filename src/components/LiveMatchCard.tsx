@@ -15,6 +15,7 @@ import {
   type BroadcastEventPayload,
 } from "@/components/BroadcastEventFX";
 import { MatchDetailsPanel } from "@/components/MatchDetailsPanel";
+import { AnimatedMetricValue } from "@/components/MotionPrimitives";
 import { TeamLogo } from "@/components/TeamLogo";
 import { playNoBallSiren, stopActiveSiren } from "@/lib/audio/siren";
 import type { BallEventRecord, MatchRecord, PlayerRecord, TeamRecord } from "@/types";
@@ -369,7 +370,7 @@ export function LiveMatchCard({
     if (b.runs_off_bat === 6) {
       return {
         label: "6",
-        cls: "border-[#059669] bg-[#059669] text-slate-950 font-black shadow-glow-emerald",
+        cls: "border-[#059669] bg-[#059669] text-white font-black shadow-glow-emerald",
       };
     }
     if (b.runs_off_bat === 4) {
@@ -523,11 +524,13 @@ export function LiveMatchCard({
               }}
             >
               <div className="font-mono text-3xl font-extrabold tracking-tight text-[#0F172A] tabular-nums sm:text-4xl">
-                {heroRuns}/{heroWickets}
+                <AnimatedMetricValue value={`${heroRuns}/${heroWickets}`} />
               </div>
               <div className="mt-0.5 flex items-center gap-2 text-xs font-semibold text-[#64748B] sm:justify-end">
                 <span className="font-mono text-[#1D4ED8] tabular-nums">
-                  ({formatOvers(heroBalls)} / {match.overs_limit} ov)
+                  <AnimatedMetricValue
+                    value={`(${formatOvers(heroBalls)} / ${match.overs_limit} ov)`}
+                  />
                 </span>
                 <span>·</span>
                 <span className="font-mono text-[#059669] tabular-nums">
@@ -776,7 +779,7 @@ export function LiveMatchCard({
                     </>
                   ) : isScored ? (
                     <>
-                      <span className="rounded bg-[#059669] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-slate-950">
+                      <span className="rounded bg-[#047857] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-white">
                         +{lastBall.runs_off_bat} RUN
                         {lastBall.runs_off_bat > 1 ? "S" : ""}
                       </span>
@@ -796,7 +799,7 @@ export function LiveMatchCard({
                     </>
                   ) : isExtra ? (
                     <>
-                      <span className="rounded bg-[#EA580C] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-slate-950">
+                      <span className="rounded bg-[#C2410C] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-white">
                         {lastBall.extra_type.replace("_", " ")} +{lastBall.extra_runs}
                       </span>
                       {lastBowler && (

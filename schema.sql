@@ -220,6 +220,7 @@ CREATE TABLE IF NOT EXISTS public.matches (
   winner_team_id        UUID REFERENCES public.teams(id) ON DELETE SET NULL,
   result_summary        TEXT DEFAULT '',
   player_of_match_id    UUID REFERENCES public.players(id) ON DELETE SET NULL,
+  is_super_over         BOOLEAN NOT NULL DEFAULT FALSE,
   created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT chk_distinct_teams CHECK (team_a_id <> team_b_id)
@@ -998,3 +999,109 @@ GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
 GRANT EXECUTE ON FUNCTION public.finalize_auction_sale(UUID, TEXT) TO service_role;
 GRANT EXECUTE ON FUNCTION public.recalculate_player_tournament_record(UUID) TO service_role;
+
+-- =============================================================================
+-- 15. ANONYMIZED ACCOUNT DELETION LOGS (ADMIN READ-ONLY, ZERO PII)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS public.account_deletion_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  reason text NOT NULL CHECK (
+    reason IN (
+      'privacy_concerns',
+      'not_using_platform',
+      'missing_features',
+      'switching_accounts',
+      'other'
+    )
+  ),
+  notes text NOT NULL DEFAULT '',
+  role text NOT NULL DEFAULT 'USER',
+  deleted_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_account_deletion_logs_deleted_at
+  ON public.account_deletion_logs (deleted_at DESC);
+
+ALTER TABLE public.account_deletion_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.account_deletion_logs FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON public.account_deletion_logs FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.account_deletion_logs TO authenticated;
+
+DROP POLICY IF EXISTS "account_deletion_logs_admin_read_only" ON public.account_deletion_logs;
+CREATE POLICY "account_deletion_logs_admin_read_only"
+  ON public.account_deletion_logs
+  FOR SELECT
+  TO authenticated
+  USING (
+    upper(coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '')) = 'ADMIN'
+  );
+
+-- =============================================================================
+-- 16. HARD-LOCK BALL DELIVERIES ONCE MATCH IS DECIDED / WON
+-- =============================================================================
+CREATE OR REPLACE FUNCTION public.prevent_delivery_after_match_decided()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_match public.matches%ROWTYPE;
+  v_target INT;
+  v_max_balls INT;
+BEGIN
+  SELECT * INTO v_match
+  FROM public.matches
+  WHERE id = NEW.match_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Match % does not exist.', NEW.match_id
+      USING ERRCODE = 'P0002';
+  END IF;
+
+  IF UPPER(v_match.status::TEXT) = 'COMPLETED' THEN
+    RAISE EXCEPTION 'MATCH_DECIDED: Scoring is locked because match % is already completed.', NEW.match_id
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  IF COALESCE(v_match.is_super_over, FALSE) THEN
+    RETURN NEW;
+  END IF;
+
+  IF v_match.winner_team_id IS NOT NULL THEN
+    RAISE EXCEPTION 'MATCH_DECIDED: Scoring is locked because a winner has already been decided for match %.', NEW.match_id
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  IF v_match.current_innings = 2 THEN
+    v_target := COALESCE(
+      v_match.target_runs,
+      CASE
+        WHEN v_match.innings1_runs > 0 OR v_match.innings1_balls > 0
+        THEN v_match.innings1_runs + 1
+        ELSE NULL
+      END
+    );
+    v_max_balls := GREATEST(1, COALESCE(v_match.overs_limit, 20)) * 6;
+
+    IF v_target IS NOT NULL AND v_match.innings2_runs >= v_target THEN
+      RAISE EXCEPTION 'MATCH_DECIDED: Target (%) already reached in 2nd innings for match %.', v_target, NEW.match_id
+        USING ERRCODE = 'P0001';
+    END IF;
+
+    IF (v_match.innings2_wickets >= 10 OR v_match.innings2_balls >= v_max_balls)
+       AND v_match.innings2_runs < v_match.innings1_runs THEN
+      RAISE EXCEPTION 'MATCH_DECIDED: 2nd innings concluded with defending team ahead for match %.', NEW.match_id
+        USING ERRCODE = 'P0001';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_lock_deliveries_after_match_win ON public.ball_by_ball_events;
+CREATE TRIGGER trg_lock_deliveries_after_match_win
+  BEFORE INSERT ON public.ball_by_ball_events
+  FOR EACH ROW
+  EXECUTE FUNCTION public.prevent_delivery_after_match_decided();

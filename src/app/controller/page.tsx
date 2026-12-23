@@ -8,7 +8,7 @@ import { buildCanonicalUrl } from "@/lib/seo";
 import { getServerSession } from "@/lib/security/auth-guard";
 import {
   getTournamentConfig,
-  listBallEvents,
+  listBallEventsByMatchIds,
   listMatches,
   listPlayers,
   listTeams,
@@ -50,12 +50,25 @@ export default async function ControllerPage() {
       ? allMatches
       : allMatches.filter((m) => m.controller_user_id === session.sub);
 
-  const ballsByMatch: ControllerPayload["ballsByMatch"] = {};
-  await Promise.all(
-    assignedMatches.map(async (m) => {
-      ballsByMatch[m.id] = await listBallEvents(m.id, 300);
-    })
-  );
+  // Single batched .in() query eliminates N+1 per-match ball fetches
+  const ballsByMatch: ControllerPayload["ballsByMatch"] =
+    await listBallEventsByMatchIds(
+      assignedMatches.map((m) => m.id),
+      300
+    );
+
+  const safeTeams = teams.map((t) => ({
+    ...t,
+    principal_email: "",
+    principal_phone: "",
+  }));
+  const safePlayers = players.map((p) => ({
+    ...p,
+    contact_email: undefined,
+    contact_phone: undefined,
+    date_of_birth: undefined,
+    registered_by_user_id: undefined,
+  }));
 
   return (
     <ControllerClient
@@ -63,8 +76,8 @@ export default async function ControllerPage() {
       tournamentName={config.tournament_name}
       initialData={{
         matches: assignedMatches,
-        teams,
-        players,
+        teams: safeTeams,
+        players: safePlayers,
         ballsByMatch,
       }}
     />

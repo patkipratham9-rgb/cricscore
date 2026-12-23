@@ -1,7 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/security/auth-guard";
-import { finalizeAuctionPlayer, getAuctionConsoleSnapshot } from "@/lib/store";
+import {
+  AuctionEligibilityError,
+  finalizeAuctionPlayer,
+  getAuctionConsoleSnapshot,
+} from "@/lib/store";
 
 const hammerSchema = z.object({
   playerId: z.string().uuid(),
@@ -29,9 +33,18 @@ export async function POST(request: NextRequest) {
     const snapshot = await getAuctionConsoleSnapshot();
     return NextResponse.json({ player, outcome: parsed.data.outcome, snapshot });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to finalize auction." },
-      { status: 400 }
-    );
+    if (err instanceof AuctionEligibilityError) {
+      return NextResponse.json(
+        { error: err.message, code: err.code },
+        { status: err.statusCode }
+      );
+    }
+    const msg =
+      err instanceof Error ? err.message : "Failed to finalize auction.";
+    const status =
+      msg.includes("AUCTION_QUOTA") || msg.includes("PLAYING_XI_LOCKED")
+        ? 409
+        : 400;
+    return NextResponse.json({ error: msg }, { status });
   }
 }

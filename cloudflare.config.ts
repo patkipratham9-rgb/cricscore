@@ -35,10 +35,19 @@ export default defineConfig({
       MEDIA_KV: bindings.kv({
         id: process.env.CLOUDFLARE_KV_NAMESPACE_ID || "YOUR_KV_NAMESPACE_ID",
       }),
+      // Non-secret public configuration values
       NEXT_PUBLIC_SITE_URL: bindings.text(
-        process.env.NEXT_PUBLIC_SITE_URL || "https://your-worker.workers.dev"
+        process.env.NEXT_PUBLIC_SITE_URL || "https://cricscore.cricscore-live.workers.dev"
       ),
+      NEXT_PUBLIC_SUPABASE_URL: bindings.text(
+        process.env.NEXT_PUBLIC_SUPABASE_URL || ""
+      ),
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: bindings.text(
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""
+      ),
+      // Encrypted Worker secrets (populated via `wrangler secret put` / `--secrets-file`)
       JWT_SECRET: bindings.secret(),
+      SUPABASE_SERVICE_ROLE_KEY: bindings.secret(),
     },
   }),
 });

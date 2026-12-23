@@ -296,3 +296,275 @@ export function validateTeamPurseForBid(params: {
     slotsRemaining,
   };
 }
+
+// =============================================================================
+// TWO-PHASE LIVE AUCTION & MANDATORY PLAYING XI SQUAD COMPOSITION RULES
+// =============================================================================
+// Phase 1 (Mandatory 11-Player Playing XI per team):
+//   - 5 Batters total (BATTER + WICKET_KEEPER), including at least 1 WICKET_KEEPER
+//     -> If wicketkeepers === 0 and batters === 4, the 5th batter slot is strictly
+//        reserved for a WICKET_KEEPER.
+//   - 2 All-Rounders (ALL_ROUNDER)
+//   - 4 Specialist Bowlers (BOWLER)
+//   - Once a team hits 11 players in Phase 1, it is locked ("Playing XI Complete")
+//     until EVERY team in the auction completes its 11-player Playing XI.
+// Phase 2 (Extras Round):
+//   - Unlocks automatically once all teams have >= 11 players.
+//   - Teams may bid on any role up to max_squad_size (purse permitting).
+
+export const PHASE1_QUOTAS = {
+  TOTAL_XI: 11,
+  BATTER_POOL: 5,
+  MIN_WICKETKEEPERS: 1,
+  ALL_ROUNDERS: 2,
+  BOWLERS: 4,
+} as const;
+
+export type AuctionPhaseNumber = 1 | 2;
+
+export type AuctionEligibilityCode =
+  | "ELIGIBLE"
+  | "SQUAD_FULL"
+  | "PLAYING_XI_LOCKED"
+  | "QUOTA_FULL"
+  | "WK_SLOT_RESERVED";
+
+export interface TeamSquadComposition {
+  batters: number; // Combined BATTER + WICKET_KEEPER
+  pureBatters: number; // BATTER only
+  wicketkeepers: number; // WICKET_KEEPER only
+  allRounders: number;
+  bowlers: number;
+  totalPlayers: number;
+  phase1Complete: boolean;
+  wkSlotReserved: boolean;
+  remaining: {
+    batters: number;
+    wicketkeepers: number;
+    allRounders: number;
+    bowlers: number;
+    toPlayingXI: number;
+  };
+}
+
+export interface AuctionPhaseSummary {
+  phase: AuctionPhaseNumber;
+  allTeamsPhase1Complete: boolean;
+  teamsCompletedCount: number;
+  totalTeamsCount: number;
+  compositionsByTeam: Record<string, TeamSquadComposition>;
+}
+
+export interface AuctionRoleEligibilityResult {
+  eligible: boolean;
+  code: AuctionEligibilityCode;
+  phase: AuctionPhaseNumber;
+  allTeamsPhase1Complete: boolean;
+  lockedForWaitGate: boolean;
+  statusBadge: string | null;
+  reason?: string;
+  composition: TeamSquadComposition;
+}
+
+export function computeTeamSquadComposition(
+  players: Array<{ team_id: string | null; role: string }>,
+  teamId: string
+): TeamSquadComposition {
+  let pureBatters = 0;
+  let wicketkeepers = 0;
+  let allRounders = 0;
+  let bowlers = 0;
+
+  for (const p of players) {
+    if (p.team_id !== teamId) continue;
+    if (p.role === "BATTER") pureBatters += 1;
+    else if (p.role === "WICKET_KEEPER") wicketkeepers += 1;
+    else if (p.role === "ALL_ROUNDER") allRounders += 1;
+    else if (p.role === "BOWLER") bowlers += 1;
+  }
+
+  const batters = pureBatters + wicketkeepers;
+  const totalPlayers = batters + allRounders + bowlers;
+  const phase1Complete = totalPlayers >= PHASE1_QUOTAS.TOTAL_XI;
+  const wkSlotReserved =
+    !phase1Complete &&
+    wicketkeepers < PHASE1_QUOTAS.MIN_WICKETKEEPERS &&
+    batters >= PHASE1_QUOTAS.BATTER_POOL - PHASE1_QUOTAS.MIN_WICKETKEEPERS;
+
+  return {
+    batters,
+    pureBatters,
+    wicketkeepers,
+    allRounders,
+    bowlers,
+    totalPlayers,
+    phase1Complete,
+    wkSlotReserved,
+    remaining: {
+      batters: Math.max(0, PHASE1_QUOTAS.BATTER_POOL - batters),
+      wicketkeepers: Math.max(0, PHASE1_QUOTAS.MIN_WICKETKEEPERS - wicketkeepers),
+      allRounders: Math.max(0, PHASE1_QUOTAS.ALL_ROUNDERS - allRounders),
+      bowlers: Math.max(0, PHASE1_QUOTAS.BOWLERS - bowlers),
+      toPlayingXI: Math.max(0, PHASE1_QUOTAS.TOTAL_XI - totalPlayers),
+    },
+  };
+}
+
+export function computeAuctionPhaseState(
+  teams: Array<{ id: string }>,
+  players: Array<{ team_id: string | null; role: string }>
+): AuctionPhaseSummary {
+  const compositionsByTeam: Record<string, TeamSquadComposition> = {};
+  let teamsCompletedCount = 0;
+
+  for (const t of teams) {
+    const comp = computeTeamSquadComposition(players, t.id);
+    compositionsByTeam[t.id] = comp;
+    if (comp.phase1Complete) {
+      teamsCompletedCount += 1;
+    }
+  }
+
+  const totalTeamsCount = teams.length;
+  const allTeamsPhase1Complete =
+    totalTeamsCount > 0 && teamsCompletedCount === totalTeamsCount;
+
+  return {
+    phase: allTeamsPhase1Complete ? 2 : 1,
+    allTeamsPhase1Complete,
+    teamsCompletedCount,
+    totalTeamsCount,
+    compositionsByTeam,
+  };
+}
+
+export function evaluateTeamBidEligibility(params: {
+  teams: Array<{ id: string; max_squad_size?: number }>;
+  players: Array<{ team_id: string | null; role: string }>;
+  teamId: string;
+  playerRole?: string | null;
+  maxSquadSize?: number;
+}): AuctionRoleEligibilityResult {
+  const phaseState = computeAuctionPhaseState(params.teams, params.players);
+  const teamObj = params.teams.find((t) => t.id === params.teamId);
+  const maxSquad =
+    params.maxSquadSize ?? teamObj?.max_squad_size ?? DEFAULT_MAX_SQUAD_SIZE;
+  const composition =
+    phaseState.compositionsByTeam[params.teamId] ??
+    computeTeamSquadComposition(params.players, params.teamId);
+
+  if (composition.totalPlayers >= maxSquad) {
+    return {
+      eligible: false,
+      code: "SQUAD_FULL",
+      phase: phaseState.phase,
+      allTeamsPhase1Complete: phaseState.allTeamsPhase1Complete,
+      lockedForWaitGate: false,
+      statusBadge: `Squad Full (${composition.totalPlayers}/${maxSquad})`,
+      reason: `Squad full (${composition.totalPlayers}/${maxSquad} players).`,
+      composition,
+    };
+  }
+
+  if (phaseState.phase === 1) {
+    if (composition.totalPlayers >= PHASE1_QUOTAS.TOTAL_XI) {
+      return {
+        eligible: false,
+        code: "PLAYING_XI_LOCKED",
+        phase: 1,
+        allTeamsPhase1Complete: false,
+        lockedForWaitGate: true,
+        statusBadge: "Playing XI Complete · Waiting for other teams",
+        reason:
+          "Playing XI Complete (11/11). Waiting for all other teams to finish their Playing XI before Phase 2 (Extras Round) unlocks.",
+        composition,
+      };
+    }
+
+    const role = params.playerRole;
+    if (role === "BATTER") {
+      if (composition.batters >= PHASE1_QUOTAS.BATTER_POOL) {
+        return {
+          eligible: false,
+          code: "QUOTA_FULL",
+          phase: 1,
+          allTeamsPhase1Complete: false,
+          lockedForWaitGate: false,
+          statusBadge: "Batters Full (5/5)",
+          reason:
+            "Phase 1 Batters quota is full (5/5). Focus on remaining All-Rounder or Bowler slots.",
+          composition,
+        };
+      }
+      if (
+        composition.wicketkeepers < PHASE1_QUOTAS.MIN_WICKETKEEPERS &&
+        composition.batters >=
+          PHASE1_QUOTAS.BATTER_POOL - PHASE1_QUOTAS.MIN_WICKETKEEPERS
+      ) {
+        return {
+          eligible: false,
+          code: "WK_SLOT_RESERVED",
+          phase: 1,
+          allTeamsPhase1Complete: false,
+          lockedForWaitGate: false,
+          statusBadge: "5th Batter Reserved for WK",
+          reason:
+            "Final batter slot (5th) is reserved for a Wicketkeeper-Batter (0/1 Wicketkeeper acquired).",
+          composition,
+        };
+      }
+    } else if (role === "WICKET_KEEPER") {
+      if (composition.batters >= PHASE1_QUOTAS.BATTER_POOL) {
+        return {
+          eligible: false,
+          code: "QUOTA_FULL",
+          phase: 1,
+          allTeamsPhase1Complete: false,
+          lockedForWaitGate: false,
+          statusBadge: "Batters/WK Full (5/5)",
+          reason:
+            "Phase 1 Batters & Wicketkeeper quota is full (5/5).",
+          composition,
+        };
+      }
+    } else if (role === "ALL_ROUNDER") {
+      if (composition.allRounders >= PHASE1_QUOTAS.ALL_ROUNDERS) {
+        return {
+          eligible: false,
+          code: "QUOTA_FULL",
+          phase: 1,
+          allTeamsPhase1Complete: false,
+          lockedForWaitGate: false,
+          statusBadge: "All-Rounders Full (2/2)",
+          reason:
+            "Phase 1 All-Rounders quota is full (2/2).",
+          composition,
+        };
+      }
+    } else if (role === "BOWLER") {
+      if (composition.bowlers >= PHASE1_QUOTAS.BOWLERS) {
+        return {
+          eligible: false,
+          code: "QUOTA_FULL",
+          phase: 1,
+          allTeamsPhase1Complete: false,
+          lockedForWaitGate: false,
+          statusBadge: "Bowlers Full (4/4)",
+          reason:
+            "Phase 1 Specialist Bowlers quota is full (4/4).",
+          composition,
+        };
+      }
+    }
+  }
+
+  return {
+    eligible: true,
+    code: "ELIGIBLE",
+    phase: phaseState.phase,
+    allTeamsPhase1Complete: phaseState.allTeamsPhase1Complete,
+    lockedForWaitGate: false,
+    statusBadge: phaseState.phase === 2 ? "Phase 2 · Extras Open" : null,
+    composition,
+  };
+}

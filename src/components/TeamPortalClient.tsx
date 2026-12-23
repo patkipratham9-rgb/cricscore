@@ -7,8 +7,10 @@ import {
   CheckCircle2,
   Crown,
   Download,
+  Edit3,
   FileText,
   Gavel,
+  Hash,
   Lock,
   Mail,
   Phone,
@@ -20,6 +22,7 @@ import {
   UserCheck,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { Footer } from "@/components/Footer";
@@ -35,9 +38,17 @@ import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import {
   apiFetch,
   OP_TEAM_EXPORT,
+  OP_TEAM_JERSEY,
   OP_TEAM_PORTAL,
   OP_TEAM_ROSTER,
 } from "@/lib/client-api";
+import { formatDateTimeIST } from "@/lib/date-ist";
+import {
+  canManageTeamJerseys,
+  detectDuplicateJerseys,
+  normalizeJerseyNumber,
+  suggestAvailableJerseyNumbers,
+} from "@/lib/jersey";
 import { formatCurrencyINR } from "@/lib/scoring";
 import type {
   BallEventRecord,
@@ -112,6 +123,87 @@ export function TeamPortalClient({
     type: "ok" | "err";
     text: string;
   } | null>(null);
+
+  // Duplicate Jersey Resolution Modal state
+  const [jerseyModalPlayer, setJerseyModalPlayer] = useState<PlayerRecord | null>(
+    null
+  );
+  const [jerseyNewValue, setJerseyNewValue] = useState("");
+  const [jerseyReason, setJerseyReason] = useState("");
+  const [jerseyBusy, setJerseyBusy] = useState(false);
+  const [jerseyError, setJerseyError] = useState<string | null>(null);
+
+  const jerseyReport = detectDuplicateJerseys(data.squad, data.team.id);
+  const canEditDuplicateJerseys = canManageTeamJerseys(session, data.team.id);
+  const availableJerseySuggestions = suggestAvailableJerseyNumbers(
+    data.squad,
+    data.team.id,
+    6
+  );
+
+  function openResolveJerseyModal(player: PlayerRecord) {
+    setJerseyModalPlayer(player);
+    setJerseyNewValue(
+      availableJerseySuggestions[0] !== undefined
+        ? String(availableJerseySuggestions[0])
+        : ""
+    );
+    setJerseyReason(
+      `Resolved duplicate jersey #${player.jersey_number ?? "--"} collision`
+    );
+    setJerseyError(null);
+  }
+
+  async function handleResolveJerseySubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!jerseyModalPlayer) return;
+    setJerseyError(null);
+
+    const parsedNum = normalizeJerseyNumber(jerseyNewValue);
+    if (parsedNum === null) {
+      setJerseyError("Enter a valid jersey number between 0 and 999.");
+      return;
+    }
+    const existingOwner = data.squad.find(
+      (p) =>
+        p.id !== jerseyModalPlayer.id &&
+        normalizeJerseyNumber(p.jersey_number) === parsedNum
+    );
+    if (existingOwner) {
+      setJerseyError(
+        `Jersey #${parsedNum} is already assigned to ${existingOwner.name}. Choose a unique number.`
+      );
+      return;
+    }
+
+    setJerseyBusy(true);
+    try {
+      const res = await apiFetch(OP_TEAM_JERSEY, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          playerId: jerseyModalPlayer.id,
+          newNumber: parsedNum,
+          reason: jerseyReason.trim(),
+        }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        setJerseyError(out.error || "Could not reassign jersey number.");
+        return;
+      }
+      showToast(
+        "ok",
+        `Jersey number for ${jerseyModalPlayer.name} updated to #${parsedNum} and logged.`
+      );
+      setJerseyModalPlayer(null);
+      await syncPortal();
+    } catch {
+      setJerseyError("Network error while updating jersey number.");
+    } finally {
+      setJerseyBusy(false);
+    }
+  }
 
   const syncPortal = useCallback(
     async (teamIdOverride?: string) => {
@@ -400,10 +492,7 @@ export function TeamPortalClient({
       })
       .join("");
 
-    const printedAt = new Date().toLocaleString("en-IN", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
+    const printedAt = formatDateTimeIST(new Date());
 
     const html = `<!doctype html>
 <html lang="en">
@@ -998,6 +1087,40 @@ export function TeamPortalClient({
             </div>
           </div>
 
+          {/* Duplicate Jersey Number Warning Banner */}
+          {jerseyReport.hasDuplicates && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border-2 border-[#EA580C]/50 bg-[#EA580C]/10 p-4"
+            >
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#EA580C]" />
+                  <div>
+                    <p className="text-xs font-black uppercase tracking-wider text-[#EA580C]">
+                      Duplicate Jersey Number Conflict Detected ({jerseyReport.duplicateNumbers.length})
+                    </p>
+                    <p className="mt-1 text-xs text-[#0F172A]">
+                      {jerseyReport.duplicateNumbers
+                        .map((num) => {
+                          const names = (jerseyReport.collisionsByNumber[num] || [])
+                            .map((m) => m.name)
+                            .join(", ");
+                          return `#${num} (${names})`;
+                        })
+                        .join(" · ")}
+                    </p>
+                    <p className="mt-1 text-[11px] text-[#64748B]">
+                      {canEditDuplicateJerseys
+                        ? "As the authorized Team Head, click Resolve Duplicate # on any highlighted player to assign a unique squad number."
+                        : "Only the authenticated Team Head for this franchise (or an Admin) can resolve duplicate jersey numbers."}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {data.squad.length === 0 ? (
             <div className="mt-4 rounded-xl border border-dashed border-[#E2E8F0] bg-[#EEF2F7] p-8 text-center text-xs text-[#64748B]">
               No players acquired yet. Players won in the official Live Auction will appear here with their photos and sold prices.
@@ -1006,10 +1129,15 @@ export function TeamPortalClient({
             <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {data.squad.map((p) => {
                 const finalPrice = Math.max(0, p.sold_price || p.auction_price || 0);
+                const hasJerseyConflict = jerseyReport.conflictingPlayerIds.has(p.id);
                 return (
                   <div
                     key={p.id}
-                    className="broadcast-panel flex flex-col justify-between gap-3.5 p-4"
+                    className={`broadcast-panel flex flex-col justify-between gap-3.5 p-4 ${
+                      hasJerseyConflict
+                        ? "border-2 border-[#EA580C]/65 ring-1 ring-[#EA580C]/25"
+                        : ""
+                    }`}
                   >
                     <div className="flex items-start gap-3.5">
                       <PlayerAvatar
@@ -1028,6 +1156,12 @@ export function TeamPortalClient({
                               CAPTAIN
                             </span>
                           )}
+                          {hasJerseyConflict && (
+                            <span className="inline-flex items-center gap-1 rounded border border-[#DC2626]/50 bg-[#DC2626]/10 px-1.5 py-0.5 text-[10px] font-black uppercase text-[#DC2626]">
+                              <AlertTriangle className="h-3 w-3" />
+                              Duplicate #{p.jersey_number}
+                            </span>
+                          )}
                         </div>
                         <h3 className="truncate font-display text-base font-bold text-[#0F172A]">
                           {p.name}
@@ -1037,6 +1171,22 @@ export function TeamPortalClient({
                             </span>
                           )}
                         </h3>
+                        {hasJerseyConflict && (
+                          <button
+                            type="button"
+                            disabled={!canEditDuplicateJerseys}
+                            onClick={() => openResolveJerseyModal(p)}
+                            title={
+                              canEditDuplicateJerseys
+                                ? "Reassign this player to a unique jersey number"
+                                : "Only the authenticated Team Head for this team can resolve duplicate jerseys"
+                            }
+                            className="mt-1 inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#EA580C]/60 bg-[#EA580C]/15 px-2.5 py-1 text-[11px] font-bold text-[#C2410C] transition hover:bg-[#EA580C] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            <Edit3 className="h-3 w-3" />
+                            <span>Resolve Duplicate Jersey #</span>
+                          </button>
+                        )}
                         <p className="text-[11px] text-[#64748B]">
                           {p.nationality}
                           {p.age ? ` · Age ${p.age}` : ""}
@@ -1171,10 +1321,37 @@ export function TeamPortalClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1D4ED8]/40">
-                {data.squad.map((p) => (
-                  <tr key={p.id} className="transition hover:bg-[#1D4ED8]/25">
+                {data.squad.map((p) => {
+                  const hasConflict = jerseyReport.conflictingPlayerIds.has(p.id);
+                  return (
+                  <tr
+                    key={p.id}
+                    className={`transition hover:bg-[#1D4ED8]/10 ${
+                      hasConflict ? "bg-[#EA580C]/5" : ""
+                    }`}
+                  >
                     <td className="py-3 pr-3 font-mono font-bold text-[#1D4ED8]">
-                      #{p.jersey_number ?? "--"}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={hasConflict ? "text-[#DC2626]" : ""}>
+                          #{p.jersey_number ?? "--"}
+                        </span>
+                        {hasConflict && (
+                          <button
+                            type="button"
+                            disabled={!canEditDuplicateJerseys}
+                            onClick={() => openResolveJerseyModal(p)}
+                            title={
+                              canEditDuplicateJerseys
+                                ? "Resolve duplicate jersey number"
+                                : "Team Head permission required"
+                            }
+                            className="inline-flex items-center gap-1 rounded border border-[#DC2626]/50 bg-[#DC2626]/10 px-1.5 py-0.5 text-[10px] font-black uppercase text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            <AlertTriangle className="h-2.5 w-2.5" />
+                            Fix
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 pr-3">
                       <div className="flex items-center gap-2.5">
@@ -1243,7 +1420,8 @@ export function TeamPortalClient({
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -1385,6 +1563,147 @@ export function TeamPortalClient({
           </div>
         </section>
       </main>
+
+      {/* Resolve Duplicate Jersey Number Modal */}
+      {jerseyModalPlayer && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="resolve-jersey-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 p-4 backdrop-blur-sm"
+        >
+          <div className="broadcast-card w-full max-w-md p-6">
+            <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] pb-3.5">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#EA580C]/40 bg-[#EA580C]/10 text-[#EA580C]">
+                  <Hash className="h-4 w-4" />
+                </span>
+                <div>
+                  <h3
+                    id="resolve-jersey-title"
+                    className="font-display text-base font-bold text-[#0F172A]"
+                  >
+                    Resolve Duplicate Jersey #
+                  </h3>
+                  <p className="text-xs text-[#64748B]">
+                    {jerseyModalPlayer.name} · Current conflict: #
+                    {jerseyModalPlayer.jersey_number ?? "--"}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={jerseyBusy}
+                onClick={() => setJerseyModalPlayer(null)}
+                aria-label="Close modal"
+                className="rounded-lg p-1.5 text-[#64748B] hover:bg-[#EEF2F7] hover:text-[#0F172A]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleResolveJerseySubmit} className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="new-jersey-input"
+                  className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#334155]"
+                >
+                  New Unique Jersey Number (0 - 999)
+                </label>
+                <input
+                  id="new-jersey-input"
+                  type="number"
+                  min={0}
+                  max={999}
+                  required
+                  value={jerseyNewValue}
+                  onChange={(e) => {
+                    setJerseyNewValue(e.target.value);
+                    setJerseyError(null);
+                  }}
+                  className="broadcast-input font-mono text-base font-bold"
+                  placeholder="Enter unique number"
+                />
+
+                {availableJerseySuggestions.length > 0 && (
+                  <div className="mt-2.5">
+                    <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                      Available Squad Numbers
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {availableJerseySuggestions.map((num) => (
+                        <button
+                          key={num}
+                          type="button"
+                          onClick={() => {
+                            setJerseyNewValue(String(num));
+                            setJerseyError(null);
+                          }}
+                          className={`rounded-md border px-2.5 py-1 font-mono text-xs font-bold transition ${
+                            jerseyNewValue === String(num)
+                              ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                              : "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A] hover:border-[#1D4ED8]"
+                          }`}
+                        >
+                          #{num}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="jersey-reason-input"
+                  className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#334155]"
+                >
+                  Audit Reason
+                </label>
+                <input
+                  id="jersey-reason-input"
+                  type="text"
+                  maxLength={240}
+                  value={jerseyReason}
+                  onChange={(e) => setJerseyReason(e.target.value)}
+                  className="broadcast-input text-xs"
+                  placeholder="Reason recorded in jersey_number_changes"
+                />
+              </div>
+
+              {jerseyError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg border border-[#DC2626]/40 bg-[#DC2626]/10 px-3 py-2 text-xs font-semibold text-[#DC2626]"
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{jerseyError}</span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={jerseyBusy}
+                  onClick={() => setJerseyModalPlayer(null)}
+                  className="broadcast-btn-secondary min-h-[40px] text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={jerseyBusy || !canEditDuplicateJerseys}
+                  className="broadcast-btn-primary min-h-[40px] text-xs"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  <span>{jerseyBusy ? "Saving..." : "Save Unique Jersey #"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       <Footer />
     </div>
   );

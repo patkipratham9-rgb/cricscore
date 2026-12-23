@@ -112,6 +112,7 @@ export interface PlayerRecord {
   date_of_birth?: string | null;
   contact_phone?: string;
   contact_email?: string;
+  registered_by_user_id?: string | null;
   team_id: string | null;
   role: PlayerRole;
   jersey_number: number | null;
@@ -199,6 +200,7 @@ export interface MatchRecord {
   winner_team_id: string | null;
   result_summary: string;
   player_of_match_id: string | null;
+  is_super_over?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -239,6 +241,17 @@ export interface AuctionBidRecord {
   increment_applied: number;
   placed_by_user_id: string | null;
   status: BidStatus;
+  created_at: string;
+}
+
+export interface JerseyNumberChangeRecord {
+  id: string;
+  team_id: string;
+  player_id: string;
+  old_number: number | null;
+  new_number: number;
+  changed_by: string;
+  reason: string;
   created_at: string;
 }
 

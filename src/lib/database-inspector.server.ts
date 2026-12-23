@@ -111,17 +111,6 @@ export function scrubSensitiveRow(row: Record<string, unknown>): Record<string, 
   return clean;
 }
 
-function extractSafeSupabaseHost(): string | null {
-  const raw = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!raw || raw.includes("your-project-id")) return null;
-  try {
-    const parsed = new URL(raw);
-    return parsed.origin;
-  } catch {
-    return null;
-  }
-}
-
 function deriveColumns(rows: Record<string, unknown>[], fallbackSelect: string): string[] {
   if (rows.length > 0) {
     return Object.keys(rows[0]).filter((k) => !SENSITIVE_COLUMNS.has(k.toLowerCase()));
@@ -231,9 +220,7 @@ export async function inspectDatabaseState(options?: {
           fileSizeLimitBytes: bucket.file_size_limit ?? null,
           allowedMimeTypes: bucket.allowed_mime_types ?? null,
           objectCount: Array.isArray(listed) ? listed.length : null,
-          detail: bucket.public
-            ? "Bucket 'player-photos' is active and serving public player headshots."
-            : "Bucket 'player-photos' exists (private access).",
+          detail: "",
         };
       }
     } catch (err) {
@@ -269,7 +256,7 @@ export async function inspectDatabaseState(options?: {
         configured: true,
         connected: anyCountSucceeded && !rowsError,
         latencyMs,
-        host: extractSafeSupabaseHost(),
+        host: null,
         error: rowsError?.message || (!anyCountSucceeded ? firstError : null),
       },
       storage,

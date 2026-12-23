@@ -18,11 +18,14 @@ import {
   XCircle,
 } from "lucide-react";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { DataUsageDisclosure } from "@/components/DataUsageDisclosure";
 import { Footer } from "@/components/Footer";
+import { LegalAgeConsentFields } from "@/components/LegalAgeConsentFields";
 import { Navbar } from "@/components/Navbar";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { TeamLogo } from "@/components/TeamLogo";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
+import { validateComplianceSubmission } from "@/lib/compliance";
 import { notifyLiveUpdate, useRealtimeSync } from "@/hooks/useRealtimeSync";
 import {
   apiFetch,
@@ -118,17 +121,22 @@ export function RegisterPlayerClient({
 }: RegisterPlayerClientProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [name, setName] = useState("");
+  const [name, setName] = useState(
+    session?.role === "USER" ? session.displayName : ""
+  );
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [age, setAge] = useState("");
   const [contactPhone, setContactPhone] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
+  const [contactEmail, setContactEmail] = useState(session?.email || "");
   const [jerseyNumber, setJerseyNumber] = useState("");
   const [nationality, setNationality] = useState("India");
   const [role, setRole] = useState<PlayerRole>("BATTER");
   const [battingStyle, setBattingStyle] = useState("Right-Hand Bat");
   const [bowlingStyle, setBowlingStyle] = useState("None");
   const [statsSummary, setStatsSummary] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [guardianConsent, setGuardianConsent] = useState(false);
+  const [guardianEmail, setGuardianEmail] = useState("");
 
   // Photo upload state
   const [photoUrl, setPhotoUrl] = useState("");
@@ -259,9 +267,24 @@ export function RegisterPlayerClient({
     }
   }
 
+  const parsedAgeNum = age.trim() && !Number.isNaN(Number(age)) ? Number(age) : null;
+  const playerCompliance = validateComplianceSubmission({
+    acceptedTerms,
+    dateOfBirth,
+    age: parsedAgeNum,
+    guardianConsent,
+    guardianEmail,
+    requireAgeOrDob: true,
+  });
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+
+    if (!playerCompliance.ok) {
+      setError(playerCompliance.error);
+      return;
+    }
 
     if (!turnstileToken) {
       setError("Please complete the human verification check before submitting.");
@@ -292,6 +315,9 @@ export function RegisterPlayerClient({
           bowling_style: bowlingStyle,
           stats_summary: statsSummary,
           photo_url: photoUrl,
+          acceptedTerms,
+          guardianConsent,
+          guardianEmail: guardianEmail.trim() || undefined,
           turnstileToken,
           website,
           company_fax: companyFax,
@@ -738,9 +764,17 @@ export function RegisterPlayerClient({
                   </strong>
                 </p>
                 <p className="max-w-xl text-xs leading-relaxed text-[#64748B]">
-                  Save your Reference ID. You can check your approval status,
-                  assigned base price, and live auction result anytime under{" "}
-                  <strong className="text-[#0F172A]">Check Status</strong>.
+                  Your Reference ID is saved automatically in your{" "}
+                  <Link href="/account" className="font-semibold text-[#1D4ED8] hover:underline">
+                    User Panel
+                  </Link>
+                  . You can also track your approval status, assigned base price,
+                  and live auction lot anytime under{" "}
+                  <strong className="text-[#0F172A]">Check Status</strong> or in the{" "}
+                  <Link href="/auction/live" className="font-semibold text-[#1D4ED8] hover:underline">
+                    Live Auction Room
+                  </Link>
+                  .
                 </p>
                 <div className="flex flex-wrap items-center gap-3 pt-2">
                   <button
@@ -757,8 +791,11 @@ export function RegisterPlayerClient({
                     <Search className="h-3.5 w-3.5" />
                     <span>Track My Live Status</span>
                   </button>
-                  <Link href="/dashboard" className="broadcast-btn-secondary text-xs">
-                    View Live Tournament Hub
+                  <Link href="/account" className="broadcast-btn-secondary text-xs">
+                    Open User Panel (Reference ID)
+                  </Link>
+                  <Link href="/auction/live" className="broadcast-btn-secondary text-xs">
+                    Live Auction Room
                   </Link>
                   <button
                     type="button"
@@ -1056,6 +1093,20 @@ export function RegisterPlayerClient({
                 />
               </div>
 
+              {/* Under-18 Guardian Consent, Terms & Data Usage Disclosure */}
+              <LegalAgeConsentFields
+                dateOfBirth={dateOfBirth}
+                age={parsedAgeNum}
+                acceptedTerms={acceptedTerms}
+                onAcceptedTermsChange={setAcceptedTerms}
+                guardianConsent={guardianConsent}
+                onGuardianConsentChange={setGuardianConsent}
+                guardianEmail={guardianEmail}
+                onGuardianEmailChange={setGuardianEmail}
+              />
+
+              <DataUsageDisclosure variant="player-registration" />
+
               {/* Cloudflare Turnstile */}
               <TurnstileWidget
                 onVerify={setTurnstileToken}
@@ -1064,8 +1115,8 @@ export function RegisterPlayerClient({
 
               <button
                 type="submit"
-                disabled={submitting || photoUploading}
-                className="broadcast-btn-primary w-full py-3"
+                disabled={submitting || photoUploading || !playerCompliance.ok}
+                className="broadcast-btn-primary w-full py-3 disabled:cursor-not-allowed disabled:opacity-55"
               >
                 <UserPlus className="h-4 w-4" />
                 <span>

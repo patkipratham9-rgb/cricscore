@@ -1,9 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { isMatchDecided } from "@/lib/scoring";
 import { requireRole } from "@/lib/security/auth-guard";
 import {
   completeMatchAndSyncRecords,
   getMatchById,
+  reopenMatch,
   switchToSecondInnings,
   updateMatch,
 } from "@/lib/store";
@@ -20,6 +22,10 @@ const lifecycleSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("SWITCH_INNINGS"),
+  }),
+  z.object({
+    action: z.literal("REOPEN_MATCH"),
+    superOver: z.boolean().optional(),
   }),
   z.object({
     action: z.literal("COMPLETE_MATCH"),
@@ -62,7 +68,23 @@ export async function POST(
     }
 
     const data = parsed.data;
+    if (data.action === "REOPEN_MATCH") {
+      const updated = await reopenMatch(id, {
+        superOver: Boolean(data.superOver),
+      });
+      return NextResponse.json({ match: updated });
+    }
     if (data.action === "SWAP_STRIKE") {
+      if (isMatchDecided(match)) {
+        return NextResponse.json(
+          {
+            error:
+              "Match is already decided. Undo the last delivery or reopen the match first.",
+            code: "MATCH_DECIDED",
+          },
+          { status: 409 }
+        );
+      }
       const updated = await updateMatch(id, {
         striker_player_id: match.non_striker_player_id,
         non_striker_player_id: match.striker_player_id,

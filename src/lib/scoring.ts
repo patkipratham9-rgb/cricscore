@@ -270,6 +270,161 @@ export function computeMatchResultSummary(
   return { winnerTeamId: null, summary: "Match Tied" };
 }
 
+export type MatchDecisionReason =
+  | "COMPLETED"
+  | "WINNER_DECLARED"
+  | "TARGET_CHASED"
+  | "DEFENDING_WIN"
+  | null;
+
+export interface MatchDecisionInput {
+  status?: string | null;
+  winner_team_id?: string | null;
+  winnerTeamId?: string | null;
+  current_innings?: number | null;
+  target_runs?: number | null;
+  innings1_team_id?: string | null;
+  innings1_runs?: number | null;
+  innings1_balls?: number | null;
+  innings2_team_id?: string | null;
+  innings2_runs?: number | null;
+  innings2_wickets?: number | null;
+  innings2_balls?: number | null;
+  batting_team_id?: string | null;
+  bowling_team_id?: string | null;
+  overs_limit?: number | null;
+  result_summary?: string | null;
+  is_super_over?: boolean | null;
+  isSuperOver?: boolean | null;
+}
+
+export interface MatchDecisionInfo {
+  decided: boolean;
+  reason: MatchDecisionReason;
+  winnerTeamId: string | null;
+  summary: string;
+}
+
+/**
+ * Shared hard-lock decision check used by the Match Controller UI, scoring API,
+ * and mirrored in the PostgreSQL delivery trigger.
+ *
+ * Returns true once a match is decided via:
+ *  - status === 'COMPLETED' (case-insensitive)
+ *  - explicit winner_team_id / winnerTeamId
+ *  - 2nd-innings target completion (chasing runs >= target)
+ *  - 2nd-innings completion (all out or overs exhausted) with defending team ahead
+ *
+ * When Super Over is explicitly active (is_super_over / options.superOverActive)
+ * and the match is not COMPLETED, scoring remains unlocked.
+ */
+export function getMatchDecisionInfo(
+  match: MatchDecisionInput | null | undefined,
+  options?: {
+    superOverActive?: boolean;
+    teamMap?: Map<string, TeamRecord>;
+  }
+): MatchDecisionInfo {
+  if (!match) {
+    return { decided: false, reason: null, winnerTeamId: null, summary: "" };
+  }
+
+  const normalizedStatus = String(match.status || "").trim().toLowerCase();
+  const superOverActive = Boolean(
+    options?.superOverActive ?? match.is_super_over ?? match.isSuperOver
+  );
+  const explicitWinnerId = match.winner_team_id ?? match.winnerTeamId ?? null;
+  const teamMap = options?.teamMap;
+  const resolveName = (id: string | null | undefined, fallback: string) =>
+    (id && teamMap?.get(id)?.name) || fallback;
+
+  if (normalizedStatus === "completed") {
+    return {
+      decided: true,
+      reason: "COMPLETED",
+      winnerTeamId: explicitWinnerId,
+      summary:
+        match.result_summary?.trim() ||
+        (explicitWinnerId
+          ? `${resolveName(explicitWinnerId, "Winning Team")} won the match`
+          : "Match Completed"),
+    };
+  }
+
+  // When Super Over is explicitly active on an in-progress match, allow scoring.
+  if (superOverActive) {
+    return { decided: false, reason: null, winnerTeamId: null, summary: "" };
+  }
+
+  if (explicitWinnerId) {
+    return {
+      decided: true,
+      reason: "WINNER_DECLARED",
+      winnerTeamId: explicitWinnerId,
+      summary:
+        match.result_summary?.trim() ||
+        `${resolveName(explicitWinnerId, "Winning Team")} won the match`,
+    };
+  }
+
+  const innings = match.current_innings ?? 1;
+  if (innings === 2) {
+    const inn1Runs = Math.max(0, Number(match.innings1_runs ?? 0));
+    const inn2Runs = Math.max(0, Number(match.innings2_runs ?? 0));
+    const inn2Wickets = Math.max(0, Number(match.innings2_wickets ?? 0));
+    const inn2Balls = Math.max(0, Number(match.innings2_balls ?? 0));
+    const oversLimit = Math.max(1, Number(match.overs_limit ?? 20));
+    const maxBalls = oversLimit * 6;
+    const target =
+      match.target_runs !== null && match.target_runs !== undefined
+        ? Number(match.target_runs)
+        : inn1Runs > 0 || Number(match.innings1_balls ?? 0) > 0
+          ? inn1Runs + 1
+          : null;
+
+    if (target !== null && target > 0 && inn2Runs >= target) {
+      const winnerId = match.innings2_team_id || match.batting_team_id || null;
+      const wicketsLeft = Math.max(1, 10 - inn2Wickets);
+      const ballsLeft = Math.max(0, maxBalls - inn2Balls);
+      const winnerName = resolveName(winnerId, "Chasing Team");
+      return {
+        decided: true,
+        reason: "TARGET_CHASED",
+        winnerTeamId: winnerId,
+        summary: `${winnerName} won by ${wicketsLeft} wicket${
+          wicketsLeft === 1 ? "" : "s"
+        }${
+          ballsLeft > 0
+            ? ` (${ballsLeft} ball${ballsLeft === 1 ? "" : "s"} left)`
+            : ""
+        }`,
+      };
+    }
+
+    const chaseExhausted = inn2Wickets >= 10 || inn2Balls >= maxBalls;
+    if (chaseExhausted && inn2Runs < inn1Runs) {
+      const winnerId = match.innings1_team_id || match.bowling_team_id || null;
+      const margin = Math.max(1, inn1Runs - inn2Runs);
+      const winnerName = resolveName(winnerId, "Defending Team");
+      return {
+        decided: true,
+        reason: "DEFENDING_WIN",
+        winnerTeamId: winnerId,
+        summary: `${winnerName} won by ${margin} run${margin === 1 ? "" : "s"}`,
+      };
+    }
+  }
+
+  return { decided: false, reason: null, winnerTeamId: null, summary: "" };
+}
+
+export function isMatchDecided(
+  match: MatchDecisionInput | null | undefined,
+  options?: { superOverActive?: boolean }
+): boolean {
+  return getMatchDecisionInfo(match, options).decided;
+}
+
 /**
  * Computes Net Run Rate (NRR) for a team:
  * NRR = (Runs Scored / Overs Faced) - (Runs Conceded / Overs Bowled)

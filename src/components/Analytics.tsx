@@ -1,9 +1,14 @@
 "use client";
 
 import Script from "next/script";
+import { useCookieConsent } from "@/components/CookieConsent";
 
 export function Analytics() {
+  const { consent, hasConsented } = useCookieConsent();
   const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+
+  // Strictly gate optional analytics scripts behind explicit opt-in consent
+  if (!hasConsented || !consent.analytics) return null;
   if (!gaId || gaId.trim().length === 0) return null;
 
   return (

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/security/auth-guard";
 import {
-  listBallEvents,
+  listBallEventsByMatchIds,
   listMatches,
   listPlayers,
   listTeams,
@@ -14,7 +14,7 @@ export async function GET() {
   if ("error" in guard) return guard.error;
 
   const { session } = guard;
-  const [allMatches, teams, players] = await Promise.all([
+  const [allMatches, rawTeams, rawPlayers] = await Promise.all([
     listMatches(),
     listTeams(),
     listPlayers(),
@@ -25,12 +25,25 @@ export async function GET() {
       ? allMatches
       : allMatches.filter((m) => m.controller_user_id === session.sub);
 
-  const ballsByMatch: Record<string, Awaited<ReturnType<typeof listBallEvents>>> = {};
-  await Promise.all(
-    matches.map(async (m) => {
-      ballsByMatch[m.id] = await listBallEvents(m.id, 300);
-    })
+  // Single batched .in() query eliminates N+1 per-match ball fetches
+  const ballsByMatch = await listBallEventsByMatchIds(
+    matches.map((m) => m.id),
+    300
   );
+
+  // Scrub private contact PII not required by the scoring console
+  const teams = rawTeams.map((t) => ({
+    ...t,
+    principal_email: "",
+    principal_phone: "",
+  }));
+  const players = rawPlayers.map((p) => ({
+    ...p,
+    contact_email: undefined,
+    contact_phone: undefined,
+    date_of_birth: undefined,
+    registered_by_user_id: undefined,
+  }));
 
   return NextResponse.json(
     {

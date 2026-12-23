@@ -25,10 +25,12 @@
     "deploy:vinext": "vinext-cloudflare deploy"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.49.4",
     "@vinext/cloudflare": "^1.5.1",
     "bcryptjs": "^2.4.3",
     "clsx": "^2.1.1",
+    "framer-motion": "^15.0.3",
     "jose": "^5.10.0",
     "lucide-react": "^0.475.0",
     "next": "^15.2.4",
@@ -50,6 +52,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "@vitejs/plugin-rsc": "^0.5.41",
     "autoprefixer": "^10.4.21",
+    "bla-agents": "^3.10.21",
     "cf": "^1.1.0",
     "postcss": "^8.5.3",
     "tailwindcss": "^3.4.17",

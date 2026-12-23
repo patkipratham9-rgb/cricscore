@@ -12,11 +12,13 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { DataUsageDisclosure } from "@/components/DataUsageDisclosure";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { notifyLiveUpdate, useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { apiFetch, OP_CONTACT_STATUS, OP_CONTACT_SUBMIT } from "@/lib/client-api";
+import { formatDateTimeIST } from "@/lib/date-ist";
 import type { ContactTicketStatus, SessionPayload } from "@/types";
 
 interface TrackedTicket {
@@ -409,6 +411,8 @@ export function ContactFormClient({
                   />
                 </div>
 
+                <DataUsageDisclosure variant="contact" />
+
                 <TurnstileWidget
                   onVerify={setTurnstileToken}
                   resetSignal={turnstileReset}
@@ -531,7 +535,7 @@ export function ContactFormClient({
                     </span>
                   </div>
                   <span className="font-mono text-[11px] text-[#64748B]">
-                    Updated: {new Date(trackedTicket.updated_at).toLocaleString()}
+                    Updated: {formatDateTimeIST(trackedTicket.updated_at)}
                   </span>
                 </div>
 

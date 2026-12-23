@@ -115,7 +115,7 @@ export function TossCoinWidget({
                 {headsTeam?.name || "Team A"}
               </span>
             </div>
-            <span className="shrink-0 rounded bg-[#EA580C] px-2 py-0.5 font-mono text-[10px] font-black text-slate-950">
+            <span className="shrink-0 rounded bg-[#C2410C] px-2 py-0.5 font-mono text-[10px] font-black text-white">
               HEADS
             </span>
           </div>
@@ -207,7 +207,7 @@ export function TossCoinWidget({
             type="button"
             disabled={flipping}
             onClick={handleFlip}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#EA580C] px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-950 shadow-glow-orange transition hover:bg-[#EA580C] active:scale-[0.98] disabled:opacity-60"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#C2410C] px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-glow-orange transition hover:bg-[#9A3412] active:scale-[0.98] disabled:opacity-60"
           >
             {settledFace ? (
               <RotateCcw className="h-4 w-4" />

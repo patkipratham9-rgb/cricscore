@@ -1,6 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { attachSessionCookie, signSessionToken } from "@/lib/security/jwt";
+import { validateComplianceSubmission } from "@/lib/compliance";
+import {
+  attachRefreshCookie,
+  attachSessionCookie,
+  signRefreshToken,
+  signSessionToken,
+} from "@/lib/security/jwt";
 import { hashPassword, validatePasswordStrength } from "@/lib/security/password";
 import { getClientIp } from "@/lib/security/rate-limit";
 import { validateHoneypot, verifyTurnstileToken } from "@/lib/security/turnstile";
@@ -15,6 +21,11 @@ const registerSchema = z.object({
   email: z.string().email("Valid email is required."),
   displayName: z.string().min(2, "Display name is required.").max(80),
   password: z.string().min(8, "Password must be at least 8 characters.").max(128),
+  dateOfBirth: z.string().max(32).optional().nullable(),
+  age: z.number().int().min(1).max(120).optional().nullable(),
+  acceptedTerms: z.boolean().optional(),
+  guardianConsent: z.boolean().optional(),
+  guardianEmail: z.string().max(160).optional().nullable(),
   turnstileToken: z.string().optional(),
   website: z.string().optional(),
   company_fax: z.string().optional(),
@@ -33,8 +44,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { username, email, displayName, password, turnstileToken, website, company_fax } =
-      parsed.data;
+    const {
+      username,
+      email,
+      displayName,
+      password,
+      dateOfBirth,
+      age,
+      acceptedTerms,
+      guardianConsent,
+      guardianEmail,
+      turnstileToken,
+      website,
+      company_fax,
+    } = parsed.data;
+
+    const compliance = validateComplianceSubmission({
+      acceptedTerms,
+      dateOfBirth,
+      age,
+      guardianConsent,
+      guardianEmail,
+      requireAgeOrDob: true,
+    });
+    if (!compliance.ok) {
+      return NextResponse.json({ error: compliance.error }, { status: 400 });
+    }
 
     const hp = validateHoneypot({ website, company_fax });
     if (!hp.passed) {
@@ -78,7 +113,7 @@ export async function POST(request: NextRequest) {
       display_name: displayName,
     });
 
-    const token = await signSessionToken({
+    const sessionPayload = {
       sub: created.id,
       username: created.username,
       email: created.email,
@@ -86,13 +121,18 @@ export async function POST(request: NextRequest) {
       displayName: created.display_name,
       teamId: null,
       twoFactorVerified: false,
-    });
+    };
+    const [token, refreshToken] = await Promise.all([
+      signSessionToken(sessionPayload),
+      signRefreshToken(sessionPayload),
+    ]);
 
     const response = NextResponse.json(
       { user: sanitizeUser(created), redirectTo: "/dashboard" },
       { status: 201 }
     );
-    attachSessionCookie(response, token, request.url);
+    attachSessionCookie(response, token, request.url, created.role);
+    attachRefreshCookie(response, refreshToken, request.url);
     return response;
   } catch (err) {
     const message = err instanceof Error ? err.message : "Registration failed.";

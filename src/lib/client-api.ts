@@ -21,12 +21,15 @@ export const OP_CONTACT_SUBMIT = 103;
 export const OP_CONTACT_STATUS = 104;
 export const OP_REGISTER_PLAYER = 105;
 export const OP_REGISTER_PLAYER_STATUS = 106;
+export const OP_PRIVACY_CONSENT = 107;
+export const OP_AUCTION_VIEWER = 108;
 
 export const OP_AUTH_LOGIN = 201;
 export const OP_AUTH_VERIFY_2FA = 202;
 export const OP_AUTH_REGISTER = 203;
 export const OP_AUTH_LOGOUT = 204;
 export const OP_AUTH_2FA_QR = 206;
+export const OP_ACCOUNT_DELETE = 207;
 
 export const OP_UPLOAD_PLAYER_PHOTO = 301;
 export const OP_UPLOAD_TEAM_LOGO = 302;
@@ -34,6 +37,7 @@ export const OP_UPLOAD_TEAM_LOGO = 302;
 export const OP_TEAM_PORTAL = 501;
 export const OP_TEAM_ROSTER = 502;
 export const OP_TEAM_EXPORT = 503;
+export const OP_TEAM_JERSEY = 504;
 
 export const OP_CTRL_MATCHES = 601;
 export const OP_CTRL_TOSS = 602;
@@ -60,6 +64,7 @@ export const OP_ADMIN_MESSAGE = 811;
 export const OP_ADMIN_WHATSAPP = 812;
 export const OP_ADMIN_PASSWORD = 813;
 export const OP_ADMIN_DATABASE = 814;
+export const OP_ADMIN_SESSION = 815;
 
 function readGate(): string {
   if (typeof document === "undefined") return "";

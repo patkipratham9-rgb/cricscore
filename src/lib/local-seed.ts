@@ -4,6 +4,7 @@ import type {
   AuctionBidRecord,
   BallEventRecord,
   ContactMessageRecord,
+  JerseyNumberChangeRecord,
   MatchRecord,
   PlayerMatchStatRecord,
   PlayerRecord,
@@ -27,6 +28,7 @@ export interface LocalDatabaseState {
   player_match_stats?: PlayerMatchStatRecord[];
   player_tournament_records?: Record<string, PlayerTournamentRecord>;
   auction_bids: AuctionBidRecord[];
+  jersey_number_changes?: JerseyNumberChangeRecord[];
   contact_messages: ContactMessageRecord[];
   rate_limits: Record<string, RateLimitRecord>;
   whatsapp_config?: WhatsAppAlertConfig;

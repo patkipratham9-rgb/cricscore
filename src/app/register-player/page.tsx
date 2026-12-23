@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { RegisterPlayerClient } from "@/components/RegisterPlayerClient";
 import { buildCanonicalUrl } from "@/lib/seo";
 import { getServerSession } from "@/lib/security/auth-guard";
@@ -22,10 +23,12 @@ export const metadata: Metadata = {
 };
 
 export default async function RegisterPlayerPage() {
-  const [session, config] = await Promise.all([
-    getServerSession(),
-    getTournamentConfig(),
-  ]);
+  const session = await getServerSession();
+  if (!session) {
+    redirect("/login?next=/register-player&reason=auth_required");
+  }
+
+  const config = await getTournamentConfig();
 
   return (
     <RegisterPlayerClient

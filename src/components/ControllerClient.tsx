@@ -7,13 +7,16 @@ import {
   CheckCircle2,
   Coins,
   Flag,
+  Lock,
   Play,
   RotateCcw,
   ShieldAlert,
   SkipForward,
   Trophy,
+  Unlock,
   Zap,
 } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { Footer } from "@/components/Footer";
 import { LiveMatchCard } from "@/components/LiveMatchCard";
@@ -27,7 +30,11 @@ import {
   OP_CTRL_MATCHES,
   OP_CTRL_TOSS,
 } from "@/lib/client-api";
-import { computeInningsPlayerStats } from "@/lib/scoring";
+import {
+  computeInningsPlayerStats,
+  getMatchDecisionInfo,
+  isMatchDecided,
+} from "@/lib/scoring";
 import type {
   BallEventRecord,
   ExtraDeliveryType,
@@ -87,6 +94,7 @@ export function ControllerClient({
   const [winnerOverrideId, setWinnerOverrideId] = useState<string>("AUTO");
   const [customSummary, setCustomSummary] = useState("");
   const [pomId, setPomId] = useState("");
+  const [showReopenConfirm, setShowReopenConfirm] = useState(false);
 
   const refreshController = useCallback(async () => {
     try {
@@ -142,6 +150,23 @@ export function ControllerClient({
         p.team_id === activeMatch.team_a_id || p.team_id === activeMatch.team_b_id
     );
   }, [data.players, activeMatch]);
+
+  const matchDecision = useMemo(
+    () => getMatchDecisionInfo(activeMatch, { teamMap }),
+    [activeMatch, teamMap]
+  );
+  const matchLocked = useMemo(
+    () => isMatchDecided(activeMatch),
+    [activeMatch]
+  );
+  const currentInningsBallCount = useMemo(() => {
+    if (!activeMatch) return 0;
+    return activeBalls.filter(
+      (b) => b.innings_number === activeMatch.current_innings
+    ).length;
+  }, [activeMatch, activeBalls]);
+  const scoringDisabled =
+    busy || matchLocked || activeMatch?.status === "INNINGS_BREAK";
 
   function notify(type: "ok" | "err", text: string) {
     setFeedback({ type, text });
@@ -199,6 +224,13 @@ export function ControllerClient({
     nextBatterId?: string | null;
   }) {
     if (!activeMatch) return;
+    if (isMatchDecided(activeMatch)) {
+      notify(
+        "err",
+        "Scoring is locked because this match is already decided. Undo the last delivery or reopen the match to make corrections."
+      );
+      return;
+    }
     setBusy(true);
     try {
       const res = await apiFetch(OP_CTRL_BALL, {
@@ -301,6 +333,7 @@ export function ControllerClient({
       }
       notifyLiveUpdate("matches");
       setShowCompletePanel(false);
+      setShowReopenConfirm(false);
       notify("ok", okMsg);
       void refreshController();
     } catch (err) {
@@ -346,8 +379,9 @@ export function ControllerClient({
                 setTossWinnerId("");
                 setShowWicketPanel(false);
                 setShowCompletePanel(false);
+                setShowReopenConfirm(false);
               }}
-              className="broadcast-input w-full text-xs font-semibold sm:w-auto sm:min-w-[260px]"
+              className="broadcast-input min-h-[44px] w-full text-xs font-semibold sm:w-auto sm:min-w-[260px]"
             >
               {data.matches.map((m) => {
                 const tA = teamMap.get(m.team_a_id);
@@ -455,9 +489,9 @@ export function ControllerClient({
                           key={dec}
                           type="button"
                           onClick={() => setTossDecision(dec)}
-                          className={`rounded-lg border py-2.5 text-xs font-black transition ${
+                          className={`min-h-[44px] min-w-[44px] rounded-lg border py-2.5 text-xs font-black transition ${
                             tossDecision === dec
-                              ? "border-sky-400 bg-[#1D4ED8]/10 text-[#1D4ED8]"
+                              ? "border-[#1D4ED8] bg-[#1D4ED8]/10 text-[#1D4ED8]"
                               : "border-[#E2E8F0] bg-[#EEF2F7] text-[#64748B] hover:text-[#0F172A]"
                           }`}
                         >
@@ -472,7 +506,7 @@ export function ControllerClient({
                       type="button"
                       disabled={busy}
                       onClick={() => handleTossSubmit("TOSS")}
-                      className="broadcast-btn-secondary flex-1"
+                      className="broadcast-btn-secondary min-h-[44px] flex-1"
                     >
                       Save Toss
                     </button>
@@ -480,7 +514,7 @@ export function ControllerClient({
                       type="button"
                       disabled={busy}
                       onClick={() => handleTossSubmit("LIVE")}
-                      className="broadcast-btn-primary flex-1 bg-[#059669] hover:bg-[#059669]"
+                      className="broadcast-btn-primary min-h-[44px] flex-1 bg-[#059669] hover:bg-[#047857]"
                     >
                       <Play className="h-4 w-4" />
                       <span>Go LIVE</span>
@@ -490,27 +524,166 @@ export function ControllerClient({
               </section>
             )}
 
+            {/* LOCKED WINNER BANNER (Hard-Lock Scoring Once Either Team Wins) */}
+            <AnimatePresence>
+              {matchLocked && (
+                <motion.section
+                  key={`winner-lock-${activeMatch.id}-${matchDecision.winnerTeamId || "done"}`}
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  role="status"
+                  aria-live="polite"
+                  className="broadcast-card border-2 border-[#059669]/60 bg-[#059669]/5 p-5 sm:p-6"
+                >
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex items-start gap-3.5">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#059669]/40 bg-[#059669] text-white shadow-glow-emerald">
+                        <Trophy className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5 rounded-md border border-[#059669]/40 bg-[#059669]/15 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#059669]">
+                            <Lock className="h-3 w-3" />
+                            Scoring Locked · Match Decided
+                          </span>
+                          {activeMatch.status !== "COMPLETED" && (
+                            <span className="rounded-md border border-[#EA580C]/40 bg-[#EA580C]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#EA580C]">
+                              Pending Official Sync
+                            </span>
+                          )}
+                        </div>
+                        <h2 className="mt-1.5 font-display text-lg font-bold text-[#0F172A] sm:text-xl">
+                          {matchDecision.summary ||
+                            activeMatch.result_summary ||
+                            "Match Result Decided"}
+                        </h2>
+                        <p className="mt-1 text-xs leading-relaxed text-[#64748B]">
+                          All run, extra, boundary, and wicket actions are disabled
+                          to protect match integrity. Use an explicit correction
+                          action below to undo the winning delivery or reopen the
+                          match.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {activeMatch.status !== "COMPLETED" && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setShowCompletePanel(true)}
+                          className="broadcast-btn-primary min-h-[44px] min-w-[44px] bg-[#059669] text-white hover:bg-[#047857]"
+                        >
+                          <Flag className="h-4 w-4" />
+                          <span>Finalize &amp; Sync Table</span>
+                        </button>
+                      )}
+                      {currentInningsBallCount > 0 && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={handleUndoLastBall}
+                          className="broadcast-btn-danger min-h-[44px] min-w-[44px] text-xs font-bold"
+                        >
+                          <RotateCcw className="h-4 w-4" />
+                          <span>Undo Last Delivery</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setShowReopenConfirm((v) => !v)}
+                        className="broadcast-btn-secondary min-h-[44px] min-w-[44px] text-xs font-bold"
+                      >
+                        <Unlock className="h-4 w-4" />
+                        <span>Reopen Match</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {showReopenConfirm && (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#EA580C]/40 bg-[#EA580C]/10 p-4">
+                      <p className="text-xs font-semibold text-[#0F172A]">
+                        Unlock scoring for this match? Choose standard reopen to
+                        correct scoring, or activate Super Over for a tie-breaker.
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            handleLifecycle(
+                              { action: "REOPEN_MATCH", superOver: false },
+                              "Match reopened. Scoring controls are unlocked."
+                            )
+                          }
+                          className="broadcast-btn-primary min-h-[44px] min-w-[44px] bg-[#EA580C] text-xs text-white hover:bg-[#C2410C]"
+                        >
+                          <Unlock className="h-3.5 w-3.5" />
+                          <span>Confirm Reopen</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            handleLifecycle(
+                              { action: "REOPEN_MATCH", superOver: true },
+                              "Super Over activated! Scoring controls unlocked."
+                            )
+                          }
+                          className="broadcast-btn-primary min-h-[44px] min-w-[44px] text-xs"
+                        >
+                          <Zap className="h-3.5 w-3.5" />
+                          <span>Start Super Over</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setShowReopenConfirm(false)}
+                          className="broadcast-btn-secondary min-h-[44px] min-w-[44px] text-xs"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </motion.section>
+              )}
+            </AnimatePresence>
+
             {/* STAGE 2: LIVE SCORING ENGINE */}
             {(activeMatch.status === "LIVE" ||
-              activeMatch.status === "INNINGS_BREAK") && (
+              activeMatch.status === "INNINGS_BREAK" ||
+              activeMatch.status === "COMPLETED") && (
               <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 {/* Scoring Keypad */}
                 <div className="broadcast-card space-y-5 p-5 lg:col-span-8">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3.5">
-                    <div className="flex items-center gap-2">
-                      <Zap className="h-5 w-5 text-[#1D4ED8]" />
+                    <div className="flex flex-wrap items-center gap-2">
+                      {matchLocked ? (
+                        <Lock className="h-5 w-5 text-[#059669]" />
+                      ) : (
+                        <Zap className="h-5 w-5 text-[#1D4ED8]" />
+                      )}
                       <h2 className="text-base font-black text-[#0F172A]">
                         Stage 2 · Live Ball-by-Ball Scoring Engine
                       </h2>
+                      {activeMatch.is_super_over && !matchLocked && (
+                        <span className="rounded-md border border-[#EA580C]/40 bg-[#EA580C]/15 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#EA580C]">
+                          SUPER OVER ACTIVE
+                        </span>
+                      )}
                     </div>
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={busy || currentInningsBallCount === 0}
                       onClick={handleUndoLastBall}
-                      className="broadcast-btn-danger py-1.5 text-xs"
+                      className="broadcast-btn-danger min-h-[44px] min-w-[44px] py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>Undo Last Ball</span>
+                      <span>Undo Last Delivery</span>
                     </button>
                   </div>
 
@@ -521,6 +694,7 @@ export function ControllerClient({
                         Striker *
                       </label>
                       <select
+                        disabled={matchLocked}
                         value={activeMatch.striker_player_id || ""}
                         onChange={(e) =>
                           handleLifecycle(
@@ -531,7 +705,7 @@ export function ControllerClient({
                             "Striker updated."
                           )
                         }
-                        className="broadcast-input py-2 text-xs"
+                        className="broadcast-input min-h-[44px] py-2 text-xs disabled:opacity-50"
                       >
                         <option value="">Select Striker</option>
                         {battingSquad.map((p) => (
@@ -547,6 +721,7 @@ export function ControllerClient({
                         Non-Striker
                       </label>
                       <select
+                        disabled={matchLocked}
                         value={activeMatch.non_striker_player_id || ""}
                         onChange={(e) =>
                           handleLifecycle(
@@ -557,7 +732,7 @@ export function ControllerClient({
                             "Non-striker updated."
                           )
                         }
-                        className="broadcast-input py-2 text-xs"
+                        className="broadcast-input min-h-[44px] py-2 text-xs disabled:opacity-50"
                       >
                         <option value="">Select Non-Striker</option>
                         {battingSquad.map((p) => (
@@ -573,6 +748,7 @@ export function ControllerClient({
                         Current Bowler
                       </label>
                       <select
+                        disabled={matchLocked}
                         value={activeMatch.current_bowler_id || ""}
                         onChange={(e) =>
                           handleLifecycle(
@@ -583,7 +759,7 @@ export function ControllerClient({
                             "Bowler changed."
                           )
                         }
-                        className="broadcast-input py-2 text-xs"
+                        className="broadcast-input min-h-[44px] py-2 text-xs disabled:opacity-50"
                       >
                         <option value="">Select Bowler</option>
                         {bowlingSquad.map((p) => (
@@ -602,22 +778,23 @@ export function ControllerClient({
                     </p>
                     <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
                       {[
-                        { runs: 0, label: "+0", sub: "Dot", style: "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A] hover:border-[#E2E8F0]" },
+                        { runs: 0, label: "+0", sub: "Dot", style: "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A] hover:border-[#1D4ED8]" },
                         { runs: 1, label: "+1", sub: "Single", style: "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A] hover:border-[#1D4ED8]" },
                         { runs: 2, label: "+2", sub: "Two", style: "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A] hover:border-[#1D4ED8]" },
                         { runs: 3, label: "+3", sub: "Three", style: "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A] hover:border-[#1D4ED8]" },
-                        { runs: 4, label: "+4", sub: "FOUR!", style: "border-[#059669]/80 bg-[#059669]/15 text-[#059669] hover:bg-[#059669] hover:text-slate-950" },
-                        { runs: 6, label: "+6", sub: "SIX!", style: "border-[#059669] bg-[#059669] text-slate-950 shadow-glow-emerald hover:bg-[#059669]" },
+                        { runs: 4, label: "+4", sub: "FOUR!", style: "border-[#059669]/80 bg-[#059669]/15 text-[#059669] hover:bg-[#059669] hover:text-white" },
+                        { runs: 6, label: "+6", sub: "SIX!", style: "border-[#059669] bg-[#059669] text-white shadow-glow-emerald hover:bg-[#047857]" },
                       ].map((btn) => (
                         <button
                           key={btn.runs}
                           type="button"
-                          disabled={busy || activeMatch.status === "INNINGS_BREAK"}
+                          disabled={scoringDisabled}
+                          aria-disabled={scoringDisabled}
                           onClick={() => handleScoreBall({ runsOffBat: btn.runs })}
-                          className={`flex flex-col items-center justify-center rounded-xl border py-4 font-mono transition active:scale-95 disabled:opacity-40 ${btn.style}`}
+                          className={`flex min-h-[60px] min-w-[44px] flex-col items-center justify-center rounded-xl border py-3 font-mono tabular-nums transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 ${btn.style}`}
                         >
                           <span className="text-2xl font-black">{btn.label}</span>
-                          <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wider opacity-80">
+                          <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wider opacity-90">
                             {btn.sub}
                           </span>
                         </button>
@@ -629,7 +806,8 @@ export function ControllerClient({
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
                     <button
                       type="button"
-                      disabled={busy || activeMatch.status === "INNINGS_BREAK"}
+                      disabled={scoringDisabled}
+                      aria-disabled={scoringDisabled}
                       onClick={() =>
                         handleScoreBall({
                           runsOffBat: 0,
@@ -637,13 +815,14 @@ export function ControllerClient({
                           extraRuns: 1,
                         })
                       }
-                      className="rounded-xl border border-[#EA580C]/40 bg-[#EA580C]/10 py-3 text-xs font-black text-[#EA580C] transition hover:bg-[#EA580C]/10 disabled:opacity-40"
+                      className="min-h-[48px] min-w-[44px] rounded-xl border border-[#EA580C]/45 bg-[#EA580C]/10 px-2 py-3 text-xs font-black text-[#C2410C] transition hover:bg-[#EA580C]/20 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       WIDE (+1)
                     </button>
                     <button
                       type="button"
-                      disabled={busy || activeMatch.status === "INNINGS_BREAK"}
+                      disabled={scoringDisabled}
+                      aria-disabled={scoringDisabled}
                       onClick={() =>
                         handleScoreBall({
                           runsOffBat: 0,
@@ -651,13 +830,14 @@ export function ControllerClient({
                           extraRuns: 1,
                         })
                       }
-                      className="rounded-xl border border-[#EA580C]/40 bg-[#EA580C]/10 py-3 text-xs font-black text-[#EA580C] transition hover:bg-[#EA580C]/10 disabled:opacity-40"
+                      className="min-h-[48px] min-w-[44px] rounded-xl border border-[#EA580C]/45 bg-[#EA580C]/10 px-2 py-3 text-xs font-black text-[#C2410C] transition hover:bg-[#EA580C]/20 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       NO BALL (+1)
                     </button>
                     <button
                       type="button"
-                      disabled={busy || activeMatch.status === "INNINGS_BREAK"}
+                      disabled={scoringDisabled}
+                      aria-disabled={scoringDisabled}
                       onClick={() =>
                         handleScoreBall({
                           runsOffBat: 0,
@@ -665,28 +845,30 @@ export function ControllerClient({
                           extraRuns: 1,
                         })
                       }
-                      className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] py-3 text-xs font-bold text-[#0F172A] transition hover:bg-[#EEF2F7] disabled:opacity-40"
+                      className="min-h-[48px] min-w-[44px] rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] px-2 py-3 text-xs font-bold text-[#0F172A] transition hover:border-[#1D4ED8]/50 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       BYE (+1)
                     </button>
                     <button
                       type="button"
-                      disabled={busy || activeMatch.status === "INNINGS_BREAK"}
+                      disabled={scoringDisabled}
+                      aria-disabled={scoringDisabled}
                       onClick={() => setShowWicketPanel((v) => !v)}
-                      className="rounded-xl border border-[#DC2626]/40 bg-[#DC2626]/10 py-3 text-xs font-black text-[#DC2626] transition hover:bg-[#DC2626]/10 disabled:opacity-40"
+                      className="min-h-[48px] min-w-[44px] rounded-xl border border-[#DC2626]/45 bg-[#DC2626]/10 px-2 py-3 text-xs font-black text-[#DC2626] transition hover:bg-[#DC2626]/20 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       WICKET!
                     </button>
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={scoringDisabled}
+                      aria-disabled={scoringDisabled}
                       onClick={() =>
                         handleLifecycle(
                           { action: "SWAP_STRIKE" },
                           "Batters swapped strike."
                         )
                       }
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] py-3 text-xs font-bold text-[#0F172A] transition hover:bg-[#EEF2F7]"
+                      className="inline-flex min-h-[48px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] px-2 py-3 text-xs font-bold text-[#0F172A] transition hover:border-[#1D4ED8]/50 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ArrowLeftRight className="h-3.5 w-3.5" />
                       <span>Swap</span>
@@ -694,7 +876,7 @@ export function ControllerClient({
                   </div>
 
                   {/* Wicket Details Confirmation Drawer */}
-                  {showWicketPanel && (
+                  {showWicketPanel && !matchLocked && (
                     <div className="rounded-xl border border-[#DC2626]/40 bg-[#DC2626]/10 p-4 space-y-3">
                       <p className="text-xs font-black uppercase tracking-wider text-[#DC2626]">
                         Confirm Wicket Dismissal
@@ -709,7 +891,7 @@ export function ControllerClient({
                             onChange={(e) =>
                               setWicketType(e.target.value as WicketDismissalType)
                             }
-                            className="broadcast-input text-xs"
+                            className="broadcast-input min-h-[44px] text-xs"
                           >
                             <option value="CAUGHT">Caught</option>
                             <option value="BOWLED">Bowled</option>
@@ -726,7 +908,7 @@ export function ControllerClient({
                           <select
                             value={nextBatterId}
                             onChange={(e) => setNextBatterId(e.target.value)}
-                            className="broadcast-input text-xs"
+                            className="broadcast-input min-h-[44px] text-xs"
                           >
                             <option value="">Keep / Select Later</option>
                             {battingSquad
@@ -743,10 +925,10 @@ export function ControllerClient({
                           </select>
                         </div>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
-                          disabled={busy}
+                          disabled={scoringDisabled}
                           onClick={() =>
                             handleScoreBall({
                               runsOffBat: 0,
@@ -755,14 +937,14 @@ export function ControllerClient({
                               nextBatterId: nextBatterId || null,
                             })
                           }
-                          className="broadcast-btn-danger bg-[#DC2626] text-white hover:bg-[#DC2626]"
+                          className="broadcast-btn-danger min-h-[44px] min-w-[44px] bg-[#DC2626] text-white hover:bg-[#B91C1C]"
                         >
                           Record Wicket
                         </button>
                         <button
                           type="button"
                           onClick={() => setShowWicketPanel(false)}
-                          className="broadcast-btn-secondary text-xs"
+                          className="broadcast-btn-secondary min-h-[44px] min-w-[44px] text-xs"
                         >
                           Cancel
                         </button>
@@ -777,7 +959,7 @@ export function ControllerClient({
                         Stage 3 · Innings &amp; Match Completion
                       </p>
                       <div className="flex flex-wrap gap-2">
-                        {activeMatch.current_innings === 1 && (
+                        {activeMatch.current_innings === 1 && !matchLocked && (
                           <button
                             type="button"
                             disabled={busy}
@@ -789,25 +971,27 @@ export function ControllerClient({
                                 }`
                               )
                             }
-                            className="broadcast-btn-secondary border-[#1D4ED8]/60 bg-[#1D4ED8]/20 text-[#1D4ED8] hover:bg-[#1D4ED8]/30"
+                            className="broadcast-btn-secondary min-h-[44px] min-w-[44px] border-[#1D4ED8]/60 bg-[#1D4ED8]/15 text-[#1D4ED8] hover:bg-[#1D4ED8]/25"
                           >
                             <SkipForward className="h-4 w-4" />
                             <span>Start 2nd Innings</span>
                           </button>
                         )}
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => setShowCompletePanel((v) => !v)}
-                          className="broadcast-btn-primary bg-[#059669] hover:bg-[#059669]"
-                        >
-                          <Flag className="h-4 w-4" />
-                          <span>Complete Match &amp; Sync Table</span>
-                        </button>
+                        {activeMatch.status !== "COMPLETED" && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setShowCompletePanel((v) => !v)}
+                            className="broadcast-btn-primary min-h-[44px] min-w-[44px] bg-[#059669] text-white hover:bg-[#047857]"
+                          >
+                            <Flag className="h-4 w-4" />
+                            <span>Complete Match &amp; Sync Table</span>
+                          </button>
+                        )}
                       </div>
                     </div>
 
-                    {showCompletePanel && (
+                    {showCompletePanel && activeMatch.status !== "COMPLETED" && (
                       <div className="mt-4 space-y-3 rounded-xl border border-[#059669]/40 bg-[#059669]/10 p-4">
                         <p className="text-xs font-bold text-[#059669]">
                           Finalize Result: Commits all player match runs &amp; wickets to Career Records and syncs the Points Table &amp; NRR
@@ -820,7 +1004,7 @@ export function ControllerClient({
                             <select
                               value={winnerOverrideId}
                               onChange={(e) => setWinnerOverrideId(e.target.value)}
-                              className="broadcast-input text-xs"
+                              className="broadcast-input min-h-[44px] text-xs"
                             >
                               <option value="AUTO">
                                 Auto-Calculate from Scores
@@ -841,7 +1025,7 @@ export function ControllerClient({
                             <select
                               value={pomId}
                               onChange={(e) => setPomId(e.target.value)}
-                              className="broadcast-input text-xs"
+                              className="broadcast-input min-h-[44px] text-xs"
                             >
                               <option value="">Optional</option>
                               {matchPlayers.map((p) => (
@@ -856,7 +1040,7 @@ export function ControllerClient({
                           value={customSummary}
                           onChange={(e) => setCustomSummary(e.target.value)}
                           placeholder="Optional custom result summary (leave blank to auto-generate)"
-                          className="broadcast-input text-xs"
+                          className="broadcast-input min-h-[44px] text-xs"
                         />
                         <button
                           type="button"
@@ -877,7 +1061,7 @@ export function ControllerClient({
                               "Match marked COMPLETED! Points table & player records synchronized."
                             )
                           }
-                          className="broadcast-btn-primary bg-[#059669] hover:bg-[#059669]"
+                          className="broadcast-btn-primary min-h-[44px] min-w-[44px] bg-[#059669] text-white hover:bg-[#047857]"
                         >
                           <Trophy className="h-4 w-4" />
                           <span>Confirm Official Result</span>

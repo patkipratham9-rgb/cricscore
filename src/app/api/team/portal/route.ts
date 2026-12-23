@@ -94,13 +94,32 @@ export async function GET(request: NextRequest) {
       activeMatch.team_a_id === team.id
         ? activeMatch.team_b_id
         : activeMatch.team_a_id;
-    opponentTeam = allTeams.find((t) => t.id === oppId) ?? null;
-    opponentSquad = allPlayers.filter((p) => p.team_id === oppId);
+    const rawOppTeam = allTeams.find((t) => t.id === oppId) ?? null;
+    opponentTeam = rawOppTeam
+      ? { ...rawOppTeam, principal_email: "", principal_phone: "" }
+      : null;
+    opponentSquad = allPlayers
+      .filter((p) => p.team_id === oppId)
+      .map((p) => ({
+        ...p,
+        contact_email: undefined,
+        contact_phone: undefined,
+        date_of_birth: undefined,
+        registered_by_user_id: undefined,
+      }));
     activeMatchBalls = await listBallEvents(activeMatch.id, 300);
   }
 
   const auctionState = computeAuctionCompletionState(config, allPlayers);
-  const activeAuctionPlayer = auctionState.activePlayer;
+  const activeAuctionPlayer = auctionState.activePlayer
+    ? {
+        ...auctionState.activePlayer,
+        contact_email: undefined,
+        contact_phone: undefined,
+        date_of_birth: undefined,
+        registered_by_user_id: undefined,
+      }
+    : null;
   const activeAuctionBid = activeAuctionPlayer
     ? allBids.find(
         (b) => b.player_id === activeAuctionPlayer.id && b.status === "ACTIVE"

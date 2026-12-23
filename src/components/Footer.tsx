@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Mail, ShieldCheck } from "lucide-react";
+import { CookiePreferencesTrigger } from "@/components/CookieConsent";
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
@@ -99,6 +100,9 @@ export function Footer() {
                 <Link href="/terms" className="transition hover:text-[#1D4ED8]">
                   Terms &amp; Conditions
                 </Link>
+              </li>
+              <li>
+                <CookiePreferencesTrigger className="transition hover:text-[#1D4ED8]" />
               </li>
               <li>
                 <Link href="/login" className="transition hover:text-[#1D4ED8]">

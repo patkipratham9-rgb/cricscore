@@ -6,6 +6,8 @@ import * as rContact from "@/app/api/contact/route";
 import * as rContactStatus from "@/app/api/contact/status/route";
 import * as rRegPlayer from "@/app/api/register-player/route";
 import * as rRegPlayerStatus from "@/app/api/register-player/status/route";
+import * as rPrivacyConsent from "@/app/api/privacy/consent/route";
+import * as rAuctionViewer from "@/app/api/auction/viewer/route";
 
 import * as rAuthLogin from "@/app/api/auth/login/route";
 import * as rAuth2fa from "@/app/api/auth/verify-2fa/route";
@@ -13,6 +15,7 @@ import * as rAuthRegister from "@/app/api/auth/register/route";
 import * as rAuthLogout from "@/app/api/auth/logout/route";
 import * as rAuthMe from "@/app/api/auth/me/route";
 import * as rAuth2faQr from "@/app/api/auth/2fa-qr/route";
+import * as rAccountDelete from "@/app/api/account/delete/route";
 
 import * as rUploadPlayerPhoto from "@/app/api/uploads/player-photo/route";
 import * as rUploadTeamLogo from "@/app/api/uploads/team-logo/route";
@@ -20,6 +23,7 @@ import * as rUploadTeamLogo from "@/app/api/uploads/team-logo/route";
 import * as rTeamPortal from "@/app/api/team/portal/route";
 import * as rTeamRoster from "@/app/api/team/roster/route";
 import * as rTeamExport from "@/app/api/team/export/route";
+import * as rTeamJersey from "@/app/api/team/jersey/route";
 
 import * as rCtrlMatches from "@/app/api/controller/matches/route";
 import * as rCtrlToss from "@/app/api/controller/matches/[id]/toss/route";
@@ -46,6 +50,7 @@ import * as rAdminMessageId from "@/app/api/admin/messages/[id]/route";
 import * as rAdminWhatsapp from "@/app/api/admin/whatsapp/route";
 import * as rAdminPassword from "@/app/api/admin/password/route";
 import * as rAdminDatabase from "@/app/api/admin/database/route";
+import * as rAdminSession from "@/app/api/admin/session/route";
 
 type StaticHandler = (req: NextRequest) => Promise<Response> | Response;
 type DynamicHandler = (
@@ -71,14 +76,23 @@ const RPC_TABLE: Record<number, StaticEntry | DynamicEntry> = {
   104: { kind: "static", handlers: { POST: rContactStatus.POST } },
   105: { kind: "static", handlers: { POST: rRegPlayer.POST } },
   106: { kind: "static", handlers: { POST: rRegPlayerStatus.POST } },
+  107: {
+    kind: "static",
+    handlers: { GET: () => rPrivacyConsent.GET(), POST: rPrivacyConsent.POST },
+  },
+  108: {
+    kind: "static",
+    handlers: { GET: () => rAuctionViewer.GET() },
+  },
 
-  // Auth
+  // Auth & Account
   201: { kind: "static", handlers: { POST: rAuthLogin.POST } },
   202: { kind: "static", handlers: { POST: rAuth2fa.POST } },
   203: { kind: "static", handlers: { POST: rAuthRegister.POST } },
   204: { kind: "static", handlers: { POST: rAuthLogout.POST } },
   205: { kind: "static", handlers: { GET: () => rAuthMe.GET() } },
   206: { kind: "static", handlers: { GET: () => rAuth2faQr.GET() } },
+  207: { kind: "static", handlers: { POST: rAccountDelete.POST } },
 
   // Team Portal
   501: {
@@ -90,6 +104,7 @@ const RPC_TABLE: Record<number, StaticEntry | DynamicEntry> = {
     handlers: { POST: () => rTeamRoster.POST(), PATCH: rTeamRoster.PATCH },
   },
   503: { kind: "static", handlers: { GET: rTeamExport.GET } },
+  504: { kind: "static", handlers: { POST: rTeamJersey.POST } },
 
   // Match Controller
   601: { kind: "static", handlers: { GET: () => rCtrlMatches.GET() } },
@@ -160,6 +175,7 @@ const RPC_TABLE: Record<number, StaticEntry | DynamicEntry> = {
   },
   813: { kind: "static", handlers: { POST: rAdminPassword.POST } },
   814: { kind: "static", handlers: { GET: rAdminDatabase.GET } },
+  815: { kind: "static", handlers: { GET: () => rAdminSession.GET() } },
 };
 
 const UPLOAD_TABLE: Record<number, StaticHandler> = {

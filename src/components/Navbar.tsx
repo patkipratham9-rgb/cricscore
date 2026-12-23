@@ -20,6 +20,9 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { MotionTabPill } from "@/components/MotionPrimitives";
+import { ThemeToggleButton } from "@/components/ThemeProvider";
 import type { SessionPayload } from "@/types";
 import type { RealtimeStatus } from "@/hooks/useRealtimeSync";
 import { apiFetch, OP_AUTH_LOGOUT } from "@/lib/client-api";
@@ -106,8 +109,15 @@ export function Navbar({
       ),
     },
     {
+      href: "/auction/live",
+      label: "Live Auction Room",
+      shortLabel: "Live Auction",
+      icon: Gavel,
+      visible: !session || session.role === "USER" || session.role === "TEAM",
+    },
+    {
       href: "/auction",
-      label: "Live Auction",
+      label: "Auction Console",
       shortLabel: "Auction",
       icon: Gavel,
       visible: Boolean(
@@ -200,7 +210,7 @@ export function Navbar({
           </Link>
         </div>
 
-        {/* Center: Minimal Text-Only Desktop Navigation */}
+        {/* Center: Minimal Text-Only Desktop Navigation with layoutId Indicator */}
         <nav
           aria-label="Primary navigation"
           className="hidden items-center gap-1 lg:flex"
@@ -214,21 +224,32 @@ export function Navbar({
                 title={item.label}
                 className={`relative rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                   active
-                    ? "bg-[#1D4ED8]/10 text-[#1D4ED8]"
+                    ? "text-[#1D4ED8]"
                     : "text-[#64748B] hover:bg-[#EEF2F7] hover:text-[#0F172A]"
                 }`}
               >
-                {item.shortLabel}
+                {active && (
+                  <MotionTabPill
+                    layoutId="navbar-active-tab"
+                    className="absolute inset-0 rounded-md bg-[#1D4ED8]/10"
+                  />
+                )}
+                <span className="relative z-10">{item.shortLabel}</span>
               </Link>
             );
           })}
         </nav>
 
-        {/* Right: Account Identity & Sign In / Sign Out */}
+        {/* Right: Theme Toggle, Account Identity & Sign In / Sign Out */}
         <div className="flex shrink-0 items-center gap-2">
+          <ThemeToggleButton />
           {session ? (
             <div className="flex items-center gap-2">
-              <div className="hidden text-right sm:block">
+              <Link
+                href="/account"
+                title="Account & Privacy Settings"
+                className="hidden rounded-lg px-2 py-1 text-right transition hover:bg-[#EEF2F7] sm:block"
+              >
                 <p className="max-w-[130px] truncate text-xs font-semibold text-[#0F172A]">
                   {session.displayName}
                 </p>
@@ -240,7 +261,7 @@ export function Navbar({
                   {session.role}
                   {session.role === "ADMIN" && session.twoFactorVerified ? " · 2FA" : ""}
                 </span>
-              </div>
+              </Link>
               <button
                 type="button"
                 onClick={handleLogout}
@@ -263,11 +284,16 @@ export function Navbar({
       </div>
 
       {/* Mobile & Tablet Navigation Drawer */}
-      {menuOpen && (
-        <div
-          id="mobile-nav-drawer"
-          className="border-t border-[#E2E8F0] bg-[#FFFFFF] px-4 py-4 shadow-[0_12px_28px_rgba(15,23,42,0.1)] lg:hidden"
-        >
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.div
+            id="mobile-nav-drawer"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="border-t border-[#E2E8F0] bg-[#FFFFFF] px-4 py-4 shadow-[0_12px_28px_rgba(15,23,42,0.1)] lg:hidden"
+          >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1 rounded-md border border-[#059669]/40 bg-[#059669]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#059669]">
               <Radio className="h-3 w-3 animate-pulse text-[#059669]" />
@@ -311,16 +337,26 @@ export function Navbar({
             })}
           </nav>
 
-          <div className="mt-4 border-t border-[#E2E8F0] pt-3.5">
+          <div className="mt-4 space-y-2 border-t border-[#E2E8F0] pt-3.5">
             {session ? (
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="broadcast-btn-danger w-full text-xs"
-              >
-                <LogOut className="h-4 w-4" />
-                <span>Sign Out ({session.username})</span>
-              </button>
+              <>
+                <Link
+                  href="/account"
+                  onClick={() => setMenuOpen(false)}
+                  className="broadcast-btn-secondary w-full text-xs"
+                >
+                  <ShieldCheck className="h-4 w-4 text-[#1D4ED8]" />
+                  <span>Account &amp; Privacy Settings</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="broadcast-btn-danger w-full text-xs"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Sign Out ({session.username})</span>
+                </button>
+              </>
             ) : (
               <Link
                 href="/login"
@@ -332,8 +368,9 @@ export function Navbar({
               </Link>
             )}
           </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

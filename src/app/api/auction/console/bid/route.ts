@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/security/auth-guard";
 import {
+  AuctionEligibilityError,
   getAuctionConsoleSnapshot,
   placeAuctionBid,
   undoLastAuctionBid,
@@ -47,6 +48,12 @@ export async function POST(request: NextRequest) {
     const snapshot = await getAuctionConsoleSnapshot(bidOptions);
     return NextResponse.json({ ...result, snapshot }, { status: 201 });
   } catch (err) {
+    if (err instanceof AuctionEligibilityError) {
+      return NextResponse.json(
+        { error: err.message, code: err.code },
+        { status: err.statusCode }
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to place bid." },
       { status: 400 }

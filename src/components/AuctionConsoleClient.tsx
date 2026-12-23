@@ -21,6 +21,7 @@ import {
 import Image from "next/image";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { Footer } from "@/components/Footer";
+import { AnimatedMetricValue } from "@/components/MotionPrimitives";
 import { Navbar } from "@/components/Navbar";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { TeamLogo } from "@/components/TeamLogo";
@@ -547,11 +548,13 @@ export function AuctionConsoleClient({
                       {highestActiveBid ? "Current Highest Bid" : "Opening Base Price"}
                     </p>
                     <p className="mt-1 whitespace-nowrap font-mono text-3xl font-extrabold text-[#0F172A] tabular-nums sm:text-4xl">
-                      {formatCurrencyINR(
-                        highestActiveBid
-                          ? highestActiveBid.bid_amount
-                          : activePlayer.base_price
-                      )}
+                      <AnimatedMetricValue
+                        value={formatCurrencyINR(
+                          highestActiveBid
+                            ? highestActiveBid.bid_amount
+                            : activePlayer.base_price
+                        )}
+                      />
                     </p>
                     <p className="mt-1 text-xs font-bold text-[#EA580C]">
                       {leadingTeam
@@ -761,7 +764,7 @@ export function AuctionConsoleClient({
                     type="button"
                     disabled={busy || !highestActiveBid}
                     onClick={() => handleHammer("SOLD")}
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#059669] px-4 py-3.5 text-sm font-black uppercase tracking-wider text-slate-950 shadow-glow-emerald transition hover:bg-[#059669] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg bg-[#047857] px-4 py-3.5 text-sm font-black uppercase tracking-wider text-white shadow-glow-emerald transition hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Gavel className="h-4 w-4" />
                     <span>
@@ -876,19 +879,33 @@ export function AuctionConsoleClient({
 
         {/* 2. REGISTERED TEAMS BIDDING DIRECTORY */}
         <section className="broadcast-card p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1D4ED8]/70 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1D4ED8]/70 pb-4">
             <div className="flex items-center gap-2">
               <Users className="h-5 w-5 text-[#1D4ED8]" />
               <div>
                 <h2 className="text-base font-black text-[#0F172A]">
-                  Registered Teams &amp; One-Click Tiered Bidding
+                  Registered Teams &amp; Two-Phase Quota Bidding
                 </h2>
-                <p className="text-xs text-[#1D4ED8]">
-                  Purse validation automatically protects mandatory slot reserves (₹
+                <p className="text-xs text-[#64748B]">
+                  Phase 1 Mandatory XI: 5 Batters (min 1 WK) · 2 All-Rounders · 4 Bowlers. Purse reserve: ₹
                   {(snapshot.config.min_slot_reserve || 200000).toLocaleString("en-IN")}
-                  /slot for Playing XI)
+                  /slot.
                 </p>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-black uppercase tracking-wider ${
+                  snapshot.phaseState.phase === 2
+                    ? "border-[#059669]/50 bg-[#059669]/15 text-[#059669]"
+                    : "border-[#EA580C]/50 bg-[#EA580C]/15 text-[#EA580C]"
+                }`}
+              >
+                {snapshot.phaseState.phase === 2
+                  ? "Phase 2 · Extras Round Unlocked"
+                  : `Phase 1 · Playing XI (${snapshot.phaseState.teamsCompletedCount}/${snapshot.phaseState.totalTeamsCount} Teams Complete)`}
+              </span>
             </div>
           </div>
 
@@ -904,13 +921,23 @@ export function AuctionConsoleClient({
               const exceedsPurse =
                 Boolean(activePlayer) && nextBidAmount > team.maxAllowedBid;
               const isSquadFull = team.slotsLeft <= 0;
+              const eligibility = team.eligibility;
+              const isPhase1Locked = eligibility?.lockedForWaitGate;
+              const isRoleIneligible =
+                Boolean(activePlayer) && eligibility && !eligibility.eligible;
               const disabled =
-                busy || !activePlayer || isLeading || exceedsPurse || isSquadFull;
+                busy ||
+                !activePlayer ||
+                isLeading ||
+                exceedsPurse ||
+                isSquadFull ||
+                Boolean(isRoleIneligible);
 
               const pursePct =
                 team.purse_limit > 0
                   ? Math.round((team.purse_remaining / team.purse_limit) * 100)
                   : 0;
+              const comp = team.composition;
 
               return (
                 <div
@@ -918,12 +945,14 @@ export function AuctionConsoleClient({
                   className={`broadcast-panel flex flex-col justify-between p-4 transition ${
                     isLeading
                       ? "border-[#1D4ED8] ring-2 ring-[#1D4ED8]/40 shadow-glow"
-                      : "hover:border-[#1D4ED8]/60"
+                      : isPhase1Locked
+                        ? "border-[#059669]/55 bg-[#059669]/5"
+                        : "hover:border-[#1D4ED8]/60"
                   }`}
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <TeamLogo
                           name={team.name}
                           shortCode={team.short_code}
@@ -931,24 +960,80 @@ export function AuctionConsoleClient({
                           primaryColor={team.primary_color}
                           size="md"
                         />
-                        <div>
-                          <h3 className="text-sm font-black text-[#0F172A]">
+                        <div className="min-w-0">
+                          <h3 className="truncate text-sm font-black text-[#0F172A]">
                             {team.name}
                           </h3>
-                          <p className="text-[11px] text-[#1D4ED8]">
+                          <p className="truncate text-[11px] text-[#64748B]">
                             Principal: {team.principal_name || "Unassigned"}
                           </p>
                         </div>
                       </div>
                       {isLeading && (
-                        <span className="rounded bg-[#1D4ED8] px-1.5 py-0.5 text-[9px] font-black uppercase text-white">
+                        <span className="shrink-0 rounded bg-[#1D4ED8] px-1.5 py-0.5 text-[9px] font-black uppercase text-white">
                           LEADING
                         </span>
                       )}
                     </div>
 
+                    {isPhase1Locked && (
+                      <div className="mt-2.5 rounded-lg border border-[#059669]/45 bg-[#059669]/15 px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wide text-[#059669]">
+                        Playing XI Complete · Waiting for other teams
+                      </div>
+                    )}
+
+                    {/* Phase 1 Playing XI Quota Progress */}
+                    {comp && (
+                      <div className="mt-3 grid grid-cols-3 gap-1.5 text-center font-mono text-[10px]">
+                        <div
+                          className={`rounded-md border px-1.5 py-1 ${
+                            comp.wkSlotReserved
+                              ? "border-[#EA580C]/55 bg-[#EA580C]/10 text-[#EA580C]"
+                              : comp.batters >= 5
+                                ? "border-[#059669]/45 bg-[#059669]/10 text-[#059669]"
+                                : "border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A]"
+                          }`}
+                          title="5 Batters required (including at least 1 Wicketkeeper)"
+                        >
+                          <span className="block text-[9px] uppercase text-[#64748B]">
+                            BAT/WK
+                          </span>
+                          <strong>
+                            {comp.batters}/5
+                          </strong>
+                          <span className="block text-[9px]">
+                            WK:{comp.wicketkeepers}
+                          </span>
+                        </div>
+                        <div
+                          className={`rounded-md border px-1.5 py-1 ${
+                            comp.allRounders >= 2
+                              ? "border-[#059669]/45 bg-[#059669]/10 text-[#059669]"
+                              : "border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A]"
+                          }`}
+                        >
+                          <span className="block text-[9px] uppercase text-[#64748B]">
+                            ALL-R
+                          </span>
+                          <strong>{comp.allRounders}/2</strong>
+                        </div>
+                        <div
+                          className={`rounded-md border px-1.5 py-1 ${
+                            comp.bowlers >= 4
+                              ? "border-[#059669]/45 bg-[#059669]/10 text-[#059669]"
+                              : "border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A]"
+                          }`}
+                        >
+                          <span className="block text-[9px] uppercase text-[#64748B]">
+                            BOWL
+                          </span>
+                          <strong>{comp.bowlers}/4</strong>
+                        </div>
+                      </div>
+                    )}
+
                     {/* Purse & Slots Telemetry */}
-                    <div className="mt-3.5 space-y-2 rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-3 text-xs">
+                    <div className="mt-3 space-y-2 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3 text-xs">
                       <div className="flex items-center justify-between">
                         <span className="inline-flex items-center gap-1 text-[#64748B]">
                           <Wallet className="h-3.5 w-3.5 text-[#059669]" />
@@ -970,21 +1055,21 @@ export function AuctionConsoleClient({
                       </div>
 
                       <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-[#1D4ED8]">
+                        <span className="text-[#64748B]">
                           Squad:{" "}
                           <strong className="font-mono text-[#0F172A]">
                             {team.squadCount}/{team.max_squad_size}
                           </strong>
                         </span>
-                        <span className="text-[#1D4ED8]">
-                          Slots Left:{" "}
+                        <span className="text-[#64748B]">
+                          XI:{" "}
                           <strong className="font-mono text-[#1D4ED8]">
-                            {team.slotsLeft}
+                            {Math.min(11, team.squadCount)}/11
                           </strong>
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between border-t border-[#1D4ED8]/40 pt-1.5 text-[10px] text-[#1D4ED8]">
+                      <div className="flex items-center justify-between border-t border-[#E2E8F0] pt-1.5 text-[10px] text-[#64748B]">
                         <span>Max Safe Bid:</span>
                         <span className="font-mono font-bold text-[#0F172A]">
                           {formatCurrencyINR(team.maxAllowedBid)}
@@ -998,24 +1083,35 @@ export function AuctionConsoleClient({
                     <button
                       type="button"
                       disabled={disabled}
+                      title={
+                        isRoleIneligible && eligibility?.reason
+                          ? eligibility.reason
+                          : undefined
+                      }
                       onClick={() => handlePlaceBid(team.id)}
-                      className={`w-full rounded-xl py-2.5 text-xs font-black transition ${
+                      className={`min-h-[42px] w-full rounded-xl px-2 py-2.5 text-xs font-black transition ${
                         isLeading
                           ? "border border-[#EA580C] bg-[#EA580C]/15 text-[#EA580C]"
-                          : exceedsPurse || isSquadFull
-                            ? "border border-[#DC2626]/40 bg-[#DC2626]/10 text-[#DC2626] cursor-not-allowed"
-                            : "bg-[#EA580C] text-slate-950 shadow-glow-orange hover:bg-[#EA580C] active:scale-[0.98] disabled:opacity-40"
+                          : isPhase1Locked
+                            ? "border border-[#059669]/45 bg-[#059669]/10 text-[#059669] cursor-not-allowed"
+                            : isRoleIneligible || exceedsPurse || isSquadFull
+                              ? "border border-[#DC2626]/40 bg-[#DC2626]/10 text-[#DC2626] cursor-not-allowed"
+                              : "bg-[#C2410C] text-white shadow-glow-orange hover:bg-[#9A3412] active:scale-[0.98] disabled:opacity-40"
                       }`}
                     >
                       {!activePlayer
                         ? "Stage a Player First"
                         : isLeading
                           ? "Highest Bidder"
-                          : isSquadFull
-                            ? "Squad Full"
-                            : exceedsPurse
-                              ? "Exceeds Safe Purse"
-                              : `Place Bid · ${formatCurrencyINR(nextBidAmount)}`}
+                          : isPhase1Locked
+                            ? "Playing XI Complete · Waiting"
+                            : isRoleIneligible
+                              ? eligibility?.statusBadge || "Role Quota Full"
+                              : isSquadFull
+                                ? "Squad Full"
+                                : exceedsPurse
+                                  ? "Exceeds Safe Purse"
+                                  : `Place Bid · ${formatCurrencyINR(nextBidAmount)}`}
                     </button>
                   </div>
                 </div>
@@ -1109,7 +1205,7 @@ export function AuctionConsoleClient({
                         <span
                           className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black uppercase ${
                             p.auction_status === "ON_BLOCK"
-                              ? "bg-[#EA580C] text-slate-950"
+                              ? "bg-[#C2410C] text-white"
                               : p.auction_status === "SOLD"
                                 ? "bg-[#059669]/10 text-[#059669]"
                                 : p.auction_status === "UNSOLD"

@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Bell,
   CalendarPlus,
@@ -32,12 +33,24 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import {
+  AdminKpiSummary,
+  AdminSkeletonShimmer,
+  AdminTabPanel,
+} from "@/components/AdminMotion";
+import {
+  ADMIN_DRAFT_STORAGE_KEY,
+  AdminSessionGuard,
+} from "@/components/AdminSessionGuard";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { DataUsageDisclosure } from "@/components/DataUsageDisclosure";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { TeamLogo } from "@/components/TeamLogo";
 import { notifyLiveUpdate, useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { formatDateTimeIST } from "@/lib/date-ist";
 import {
   apiFetch,
   OP_ADMIN_AUCTION,
@@ -94,6 +107,7 @@ type AdminTab =
   | "config";
 
 export function AdminClient({ session, initialData }: AdminClientProps) {
+  const router = useRouter();
   const [data, setData] = useState<AdminOverviewData>(initialData);
   const [activeTab, setActiveTab] = useState<AdminTab>("teams");
   const [regFilter, setRegFilter] = useState<"PENDING" | "APPROVED" | "REJECTED" | "ALL">("PENDING");
@@ -105,6 +119,8 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
     text: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [refreshingData, setRefreshingData] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
 
   // Tournament Config Form
   const [cfgName, setCfgName] = useState(initialData.config.tournament_name);
@@ -121,10 +137,11 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
     secret: string;
   } | null>(null);
 
-  // Admin Password Change Form
+  // Admin Password Change Form (with mandatory 2-Step Verification)
   const [curAdminPw, setCurAdminPw] = useState("");
   const [newAdminPw, setNewAdminPw] = useState("");
   const [confirmAdminPw, setConfirmAdminPw] = useState("");
+  const [adminTotpCode, setAdminTotpCode] = useState("");
   const [showAdminPw, setShowAdminPw] = useState(false);
   const [pwSaving, setPwSaving] = useState(false);
 
@@ -190,17 +207,110 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
   const [pJersey, setPJersey] = useState("7");
   const [pBasePrice, setPBasePrice] = useState("500000");
 
-  const refreshAdmin = useCallback(async () => {
+  const refreshAdmin = useCallback(async (showSkeleton = false) => {
+    if (showSkeleton) setRefreshingData(true);
     try {
       const res = await apiFetch(OP_ADMIN_OVERVIEW, { cache: "no-store" });
+      if (res.status === 401) {
+        router.replace("/login?next=/admin&reason=session_expired");
+        return;
+      }
       if (res.ok) {
         const next = (await res.json()) as AdminOverviewData;
         setData(next);
       }
     } catch {
       // ignore
+    } finally {
+      if (showSkeleton) setRefreshingData(false);
+    }
+  }, [router]);
+
+  // Auto-restore non-sensitive unsaved form drafts from sessionStorage after re-login (zero tokens stored)
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(ADMIN_DRAFT_STORAGE_KEY);
+      if (!raw) return;
+      const draft = JSON.parse(raw) as {
+        activeTab?: AdminTab;
+        cfgName?: string;
+        cfgSeason?: string;
+        cfgRules?: string;
+        mTitle?: string;
+        mVenue?: string;
+        tName?: string;
+        tCode?: string;
+        waBreakNote?: string;
+      };
+      if (draft.activeTab) setActiveTab(draft.activeTab);
+      if (typeof draft.cfgName === "string") setCfgName(draft.cfgName);
+      if (typeof draft.cfgSeason === "string") setCfgSeason(draft.cfgSeason);
+      if (typeof draft.cfgRules === "string") setCfgRules(draft.cfgRules);
+      if (typeof draft.mTitle === "string") setMTitle(draft.mTitle);
+      if (typeof draft.mVenue === "string") setMVenue(draft.mVenue);
+      if (typeof draft.tName === "string") setTName(draft.tName);
+      if (typeof draft.tCode === "string") setTCode(draft.tCode);
+      if (typeof draft.waBreakNote === "string") setWaBreakNote(draft.waBreakNote);
+      window.sessionStorage.removeItem(ADMIN_DRAFT_STORAGE_KEY);
+      setStatusMessage({
+        type: "ok",
+        text: "Restored your unsaved draft from your previous session.",
+      });
+    } catch {
+      // ignore invalid sessionStorage draft
     }
   }, []);
+
+  const persistAdminDraft = useCallback(() => {
+    try {
+      window.sessionStorage.setItem(
+        ADMIN_DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          activeTab,
+          cfgName,
+          cfgSeason,
+          cfgRules,
+          mTitle,
+          mVenue,
+          tName,
+          tCode,
+          waBreakNote,
+        })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [activeTab, cfgName, cfgSeason, cfgRules, mTitle, mVenue, tName, tCode, waBreakNote]);
+
+  const saveConfigDraftNow = useCallback(async () => {
+    persistAdminDraft();
+    const res = await apiFetch(OP_ADMIN_CONFIG, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tournament_name: cfgName,
+        season_label: cfgSeason,
+        max_teams: Number(cfgMaxTeams),
+        overs_per_innings: Number(cfgOvers),
+        default_purse_limit: Number(cfgPurse),
+        rules_text: cfgRules,
+        auction_live: cfgAuctionLive,
+      }),
+    });
+    if (res.ok) {
+      window.sessionStorage.removeItem(ADMIN_DRAFT_STORAGE_KEY);
+      setStatusMessage({ type: "ok", text: "Changes saved before session expiry." });
+    }
+  }, [
+    persistAdminDraft,
+    cfgName,
+    cfgSeason,
+    cfgMaxTeams,
+    cfgOvers,
+    cfgPurse,
+    cfgRules,
+    cfgAuctionLive,
+  ]);
 
   const realtimeStatus = useRealtimeSync(refreshAdmin);
 
@@ -249,6 +359,10 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
       notify("err", "New password and confirmation do not match.");
       return;
     }
+    if (!/^\d{6}$/.test(adminTotpCode.trim())) {
+      notify("err", "Enter a valid 6-digit 2-Step Verification (TOTP) code.");
+      return;
+    }
     setPwSaving(true);
     try {
       const res = await apiFetch(OP_ADMIN_PASSWORD, {
@@ -258,6 +372,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
           currentPassword: curAdminPw,
           newPassword: newAdminPw,
           confirmPassword: confirmAdminPw,
+          totpCode: adminTotpCode.trim(),
         }),
       });
       const out = await res.json();
@@ -265,6 +380,12 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
       setCurAdminPw("");
       setNewAdminPw("");
       setConfirmAdminPw("");
+      setAdminTotpCode("");
+      if (out.requiresRelogin) {
+        router.replace(out.redirectTo || "/login?next=/admin&reason=password_changed");
+        router.refresh();
+        return;
+      }
       notify("ok", out.message || "Admin password updated successfully.");
     } catch (err) {
       notify(
@@ -869,6 +990,15 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
   const activeAuctionPlayer = data.players.find(
     (p) => p.auction_status === "ON_BLOCK"
   );
+  const pendingRegCount = data.players.filter(
+    (p) => p.registration_status === "PENDING"
+  ).length;
+  const openDeskMsgCount = (data.contactMessages || []).filter(
+    (m) => m.status !== "RESOLVED"
+  ).length;
+  const liveMatchCount = data.matches.filter(
+    (m) => m.status === "LIVE" || m.status === "TOSS"
+  ).length;
 
   return (
     <div className="min-h-screen pb-16">
@@ -884,6 +1014,13 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
             { label: "Home", href: "/dashboard" },
             { label: "Admin Command Panel" },
           ]}
+        />
+
+        <AdminSessionGuard
+          sessionExp={session.exp}
+          nextPath="/admin"
+          onSaveDraft={persistAdminDraft}
+          onSaveChanges={saveConfigDraftNow}
         />
 
         {/* Admin Security Header & Clean Single-Row Tab Bar */}
@@ -914,6 +1051,17 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
             </div>
           </div>
 
+          {/* Animated Staggered KPI Summary Cards */}
+          <AdminKpiSummary
+            totalUsers={data.users.length}
+            totalTeams={data.teams.length}
+            totalMatches={data.matches.length}
+            liveMatches={liveMatchCount}
+            pendingActions={pendingRegCount + openDeskMsgCount}
+            pendingRegistrations={pendingRegCount}
+            openMessages={openDeskMsgCount}
+          />
+
           <nav
             aria-label="Admin sections"
             className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-1.5 sm:grid-cols-4 lg:grid-cols-7 shadow-[0_2px_12px_rgba(15,23,42,0.06)]"
@@ -924,9 +1072,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                   id: "registrations",
                   label: "Registrations",
                   icon: ClipboardList,
-                  badgeCount: data.players.filter(
-                    (p) => p.registration_status === "PENDING"
-                  ).length,
+                  badgeCount: pendingRegCount,
                 },
                 { id: "teams", label: "Teams", icon: Users, badgeCount: 0 },
                 { id: "controllers", label: "Matches", icon: UserCog, badgeCount: 0 },
@@ -953,19 +1099,36 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2.5 text-xs font-bold whitespace-nowrap transition ${
+                  className={`relative inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2.5 text-xs font-bold whitespace-nowrap transition ${
                     isActive
-                      ? "bg-[#1D4ED8] text-white shadow-glow"
+                      ? "text-white"
                       : "text-[#334155] hover:bg-[#EEF2F7] hover:text-[#0F172A]"
                   }`}
                 >
-                  <Icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? "text-[#0F172A]" : "text-[#64748B]"}`} />
-                  <span>{tab.label}</span>
-                  {tab.badgeCount > 0 && (
-                    <span className="rounded bg-[#EA580C] px-1.5 py-0.5 font-mono text-[10px] font-black leading-none text-slate-950">
-                      {tab.badgeCount}
-                    </span>
+                  {isActive && (
+                    <motion.span
+                      layoutId="admin-active-tab-pill"
+                      transition={
+                        prefersReducedMotion
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 460, damping: 36 }
+                      }
+                      className="absolute inset-0 rounded-lg bg-[#1D4ED8] shadow-glow"
+                    />
                   )}
+                  <span className="relative z-10 inline-flex items-center gap-1.5">
+                    <Icon
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isActive ? "text-white" : "text-[#64748B]"
+                      }`}
+                    />
+                    <span>{tab.label}</span>
+                    {tab.badgeCount > 0 && (
+                      <span className="rounded bg-[#EA580C] px-1.5 py-0.5 font-mono text-[10px] font-black leading-none text-white">
+                        {tab.badgeCount}
+                      </span>
+                    )}
+                  </span>
                 </button>
               );
             })}
@@ -989,6 +1152,10 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
           </div>
         )}
 
+        {refreshingData ? (
+          <AdminSkeletonShimmer rows={5} />
+        ) : (
+        <AdminTabPanel activeKey={activeTab}>
         {/* TAB 0: PLAYER REGISTRATION APPROVAL QUEUE */}
         {activeTab === "registrations" && (() => {
           const pendingCount = data.players.filter(
@@ -1149,7 +1316,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                               onClick={() =>
                                 handleReviewRegistration(player, "APPROVED")
                               }
-                              className="inline-flex items-center gap-1 rounded-md bg-[#059669] px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-[#059669] disabled:opacity-50"
+                              className="inline-flex min-h-[36px] items-center gap-1 rounded-md bg-[#047857] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#065F46] disabled:opacity-50"
                             >
                               <Check className="h-3.5 w-3.5" />
                               <span>
@@ -1369,6 +1536,8 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                   className="broadcast-input text-xs"
                 />
               </div>
+
+              <DataUsageDisclosure variant="team-onboarding" />
 
               <button
                 type="submit"
@@ -2174,7 +2343,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                               {msg.category.replace(/_/g, " ")}
                             </span>
                             <span className="font-mono text-[11px] text-[#64748B]">
-                              {new Date(msg.created_at).toLocaleString()}
+                              {formatDateTimeIST(msg.created_at)}
                             </span>
                           </div>
                           <h3 className="font-display text-base font-bold text-[#0F172A]">
@@ -2551,12 +2720,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                           </span>
                         </div>
                         <span className="font-mono text-[10px] text-[#64748B]">
-                          {new Date(log.created_at).toLocaleString("en-IN", {
-                            day: "2-digit",
-                            month: "short",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
+                          {formatDateTimeIST(log.created_at, { short: true })}
                         </span>
                       </div>
 
@@ -2791,10 +2955,32 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                   />
                 </div>
 
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#EA580C]">
+                    6-Digit 2-Step Verification (TOTP) Code *
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    value={adminTotpCode}
+                    onChange={(e) =>
+                      setAdminTotpCode(e.target.value.replace(/\D/g, ""))
+                    }
+                    placeholder="000000"
+                    className="broadcast-input text-center font-mono text-base font-bold tracking-[0.35em]"
+                  />
+                  <p className="mt-1 text-[11px] text-[#64748B]">
+                    Updating the password invalidates all active Admin sessions
+                    and requires signing in again.
+                  </p>
+                </div>
+
                 <button
                   type="submit"
-                  disabled={pwSaving}
-                  className="broadcast-btn-primary w-full"
+                  disabled={pwSaving || adminTotpCode.trim().length !== 6}
+                  className="broadcast-btn-primary w-full disabled:cursor-not-allowed disabled:opacity-55"
                 >
                   {pwSaving ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -2846,6 +3032,8 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
               </div>
             </div>
           </div>
+        )}
+        </AdminTabPanel>
         )}
       </main>
       <Footer />

@@ -1,4 +1,5 @@
 import { formatOvers } from "@/lib/scoring";
+import { formatDateTimeIST } from "@/lib/date-ist";
 import { getSiteUrl } from "@/lib/seo";
 import type {
   MatchRecord,
@@ -29,13 +30,7 @@ function resolveLiveUrl(cfg: WhatsAppAlertConfig): string {
 
 function formatMatchDateTime(iso: string): string {
   try {
-    return new Date(iso).toLocaleString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: true,
-    });
+    return formatDateTimeIST(iso, { short: true });
   } catch {
     return iso;
   }

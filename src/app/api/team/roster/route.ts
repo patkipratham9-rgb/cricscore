@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { normalizeJerseyNumber } from "@/lib/jersey";
 import { requireRole } from "@/lib/security/auth-guard";
-import { getPlayerById, updatePlayer } from "@/lib/store";
+import { getPlayerById, listPlayers, updatePlayer } from "@/lib/store";
 
 const patchPlayerSchema = z.object({
   playerId: z.string().uuid(),
@@ -50,6 +51,30 @@ export async function PATCH(request: NextRequest) {
         { error: "Forbidden: you can only edit players on your own team." },
         { status: 403 }
       );
+    }
+
+    // Enforce squad-level jersey uniqueness if jersey_number is modified
+    if (
+      parsed.data.jersey_number !== undefined &&
+      parsed.data.jersey_number !== null &&
+      existing.team_id
+    ) {
+      const normalized = normalizeJerseyNumber(parsed.data.jersey_number);
+      const squad = await listPlayers(existing.team_id);
+      const conflict = squad.find(
+        (p) =>
+          p.id !== existing.id &&
+          normalizeJerseyNumber(p.jersey_number) === normalized
+      );
+      if (conflict) {
+        return NextResponse.json(
+          {
+            error: `Jersey #${normalized} is already assigned to ${conflict.name} on this team.`,
+            code: "JERSEY_ALREADY_TAKEN",
+          },
+          { status: 409 }
+        );
+      }
     }
 
     const { playerId, ...patch } = parsed.data;

@@ -15,6 +15,7 @@ import {
   computeInningsPlayerStats,
   formatOvers,
 } from "@/lib/scoring";
+import { MotionTabContent, MotionTabPill } from "@/components/MotionPrimitives";
 import type { BallEventRecord, MatchRecord, PlayerRecord, TeamRecord } from "@/types";
 
 interface MatchDetailsPanelProps {
@@ -312,19 +313,26 @@ export function MatchDetailsPanel({
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
+            const active = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-                  activeTab === tab.id
-                    ? "bg-[#1D4ED8] text-white shadow-glow"
-                    : "text-[#334155] hover:bg-[#EEF2F7] hover:text-[#0F172A]"
+                className={`relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+                  active
+                    ? "text-white"
+                    : "text-[#334155] hover:bg-[#FFFFFF]/60 hover:text-[#0F172A]"
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{tab.label}</span>
+                {active && (
+                  <MotionTabPill
+                    layoutId={`match-details-tab-${match.id}`}
+                    className="absolute inset-0 rounded-lg bg-[#1D4ED8] shadow-glow"
+                  />
+                )}
+                <Icon className="relative z-10 h-3.5 w-3.5" />
+                <span className="relative z-10">{tab.label}</span>
               </button>
             );
           })}
@@ -335,6 +343,7 @@ export function MatchDetailsPanel({
         </span>
       </div>
 
+      <MotionTabContent tabKey={activeTab}>
       {/* TAB 1: FULL SCOREBOARD */}
       {activeTab === "scoreboard" && (
         <div className="space-y-4">
@@ -1039,6 +1048,7 @@ export function MatchDetailsPanel({
           </div>
         </div>
       )}
+      </MotionTabContent>
     </div>
   );
 }

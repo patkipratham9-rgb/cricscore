@@ -8,6 +8,7 @@ import type {
   ContactMessageRecord,
   DashboardSnapshot,
   ExtraDeliveryType,
+  JerseyNumberChangeRecord,
   MatchRecord,
   MatchStatus,
   PlayerRecord,
@@ -25,11 +26,17 @@ import type {
 } from "@/types";
 import {
   type AuctionBidOptions,
+  type AuctionEligibilityCode,
+  type AuctionPhaseSummary,
+  type AuctionRoleEligibilityResult,
   calculateNextBidDetails,
+  computeAuctionPhaseState,
   DEFAULT_MAX_SQUAD_SIZE,
   DEFAULT_MIN_SLOT_RESERVE,
+  evaluateTeamBidEligibility,
   type HighBandStep,
   type LowBandStep,
+  type TeamSquadComposition,
   validateTeamPurseForBid,
 } from "@/lib/auction";
 import { createInitialLocalState, type LocalDatabaseState } from "@/lib/local-seed";
@@ -39,6 +46,8 @@ import {
   computeFullMatchPlayerStats,
   computeMatchResultSummary,
   formatOvers,
+  getMatchDecisionInfo,
+  isMatchDecided,
   pickBestBowlingFigure,
 } from "@/lib/scoring";
 import {
@@ -869,7 +878,7 @@ export async function deleteTeam(teamId: string): Promise<TeamPurgeSummary> {
       };
     }
 
-    // 7. Reconcile any remaining active auction bids whose highest bidder was this deleted team
+    // 7. Reconcile any remaining active auction bids whose highest bidder was this deleted team (batched .in() query — zero N+1)
     const affectedOtherPlayerIds = Array.from(
       new Set(
         (teamBids ?? [])
@@ -877,21 +886,46 @@ export async function deleteTeam(teamId: string): Promise<TeamPurgeSummary> {
           .filter((pid) => !playerIds.includes(pid))
       )
     );
-    for (const pid of affectedOtherPlayerIds) {
-      const remaining = await listAuctionBids(pid);
-      const valid = remaining.filter(
-        (b) => b.status === "ACTIVE" || b.status === "OUTBID"
-      );
-      if (valid.length > 0 && !valid.some((b) => b.status === "ACTIVE")) {
+    if (affectedOtherPlayerIds.length > 0) {
+      const { data: batchedBids } = await sb
+        .from("auction_bids")
+        .select("*")
+        .in("player_id", affectedOtherPlayerIds)
+        .in("status", ["ACTIVE", "OUTBID"])
+        .order("bid_amount", { ascending: false })
+        .order("created_at", { ascending: false });
+
+      const bidsByPlayer = new Map<string, AuctionBidRecord[]>();
+      for (const b of (batchedBids as AuctionBidRecord[]) ?? []) {
+        const list = bidsByPlayer.get(b.player_id) ?? [];
+        list.push(b);
+        bidsByPlayer.set(b.player_id, list);
+      }
+
+      const bidsToPromote: string[] = [];
+      const nowIso = new Date().toISOString();
+      const playerUpdates: Array<PromiseLike<unknown>> = [];
+
+      for (const pid of affectedOtherPlayerIds) {
+        const valid = bidsByPlayer.get(pid) ?? [];
+        if (valid.length > 0 && !valid.some((b) => b.status === "ACTIVE")) {
+          bidsToPromote.push(valid[0].id);
+        }
+        playerUpdates.push(
+          sb
+            .from("players")
+            .update({ bid_count: valid.length, updated_at: nowIso })
+            .eq("id", pid)
+        );
+      }
+
+      if (bidsToPromote.length > 0) {
         await sb
           .from("auction_bids")
           .update({ status: "ACTIVE" })
-          .eq("id", valid[0].id);
+          .in("id", bidsToPromote);
       }
-      await sb
-        .from("players")
-        .update({ bid_count: valid.length, updated_at: new Date().toISOString() })
-        .eq("id", pid);
+      await Promise.all(playerUpdates);
     }
 
     await recalculateStandings();
@@ -1137,15 +1171,55 @@ export async function recalculateStandings(): Promise<void> {
     }
   }
 
-  for (const t of teams) {
-    const s = statsMap.get(t.id)!;
+  const sb = getSupabaseServerClient();
+  const nowIso = new Date().toISOString();
+  if (sb) {
+    // Batch all team standing updates in parallel (eliminating sequential N+1 updates)
+    await Promise.all(
+      teams.map((t) => {
+        const s = statsMap.get(t.id)!;
+        const nrr = calculateNetRunRate(
+          s.runsScored,
+          s.ballsFaced,
+          s.runsConceded,
+          s.ballsBowled
+        );
+        return sb
+          .from("teams")
+          .update({
+            matches_played: s.played,
+            matches_won: s.won,
+            matches_lost: s.lost,
+            matches_tied: s.tied,
+            points: s.points,
+            net_run_rate: nrr,
+            runs_scored: s.runsScored,
+            overs_faced_balls: s.ballsFaced,
+            runs_conceded: s.runsConceded,
+            overs_bowled_balls: s.ballsBowled,
+            recent_form: s.form.slice(-5),
+            updated_at: nowIso,
+          })
+          .eq("id", t.id);
+      })
+    );
+    emitRealtimeEvent("teams", "standings_recalculated");
+    return;
+  }
+
+  // Local fallback: single atomic write instead of N disk writes
+  const state = await loadLocalState();
+  state.teams = state.teams.map((t) => {
+    const s = statsMap.get(t.id);
+    if (!s) return t;
     const nrr = calculateNetRunRate(
       s.runsScored,
       s.ballsFaced,
       s.runsConceded,
       s.ballsBowled
     );
-    await updateTeam(t.id, {
+    return {
+      ...t,
       matches_played: s.played,
       matches_won: s.won,
       matches_lost: s.lost,
@@ -1157,8 +1231,11 @@ export async function recalculateStandings(): Promise<void> {
       runs_conceded: s.runsConceded,
       overs_bowled_balls: s.ballsBowled,
       recent_form: s.form.slice(-5),
-    });
-  }
+      updated_at: nowIso,
+    };
+  });
+  await persistLocalState(state);
+  emitRealtimeEvent("teams", "standings_recalculated");
 }
 
 // =============================================================================
@@ -1198,6 +1275,7 @@ export async function createPlayer(input: {
   date_of_birth?: string | null;
   contact_phone?: string;
   contact_email?: string;
+  registered_by_user_id?: string | null;
   team_id?: string | null;
   role: PlayerRole;
   jersey_number?: number | null;
@@ -1228,6 +1306,7 @@ export async function createPlayer(input: {
         date_of_birth: input.date_of_birth || null,
         contact_phone: input.contact_phone?.trim() || "",
         contact_email: input.contact_email?.trim() || "",
+        registered_by_user_id: input.registered_by_user_id ?? null,
         team_id: input.team_id ?? null,
         role: input.role,
         jersey_number: input.jersey_number ?? null,
@@ -1260,6 +1339,7 @@ export async function createPlayer(input: {
     date_of_birth: input.date_of_birth || null,
     contact_phone: input.contact_phone?.trim() || "",
     contact_email: input.contact_email?.trim() || "",
+    registered_by_user_id: input.registered_by_user_id ?? null,
     team_id: input.team_id ?? null,
     role: input.role,
     jersey_number: input.jersey_number ?? null,
@@ -1320,6 +1400,76 @@ export async function updatePlayer(
   await persistLocalState(state);
   emitRealtimeEvent("players", "updated", playerId);
   return state.players[idx];
+}
+
+export async function resolveDuplicateJerseyNumber(input: {
+  teamId: string;
+  playerId: string;
+  oldNumber: number | null;
+  newNumber: number;
+  changedBy: string;
+  reason: string;
+}): Promise<{ player: PlayerRecord; audit: JerseyNumberChangeRecord }> {
+  const now = new Date().toISOString();
+  const audit: JerseyNumberChangeRecord = {
+    id: crypto.randomUUID(),
+    team_id: input.teamId,
+    player_id: input.playerId,
+    old_number: input.oldNumber,
+    new_number: input.newNumber,
+    changed_by: input.changedBy,
+    reason: input.reason,
+    created_at: now,
+  };
+
+  const sb = getSupabaseServerClient();
+  if (sb) {
+    const { data: updated, error: updateErr } = await sb
+      .from("players")
+      .update({ jersey_number: input.newNumber, updated_at: now })
+      .eq("id", input.playerId)
+      .eq("team_id", input.teamId)
+      .select("*")
+      .single();
+
+    if (updateErr || !updated) {
+      throw new Error(
+        updateErr?.message || "Failed to update player jersey number."
+      );
+    }
+
+    // Best-effort audit log insert (table created via migration)
+    const { error: auditErr } = await sb
+      .from("jersey_number_changes")
+      .insert(audit);
+    if (auditErr) {
+      // Do not fail the resolved jersey save if audit table is pending migration;
+      // surface cleanly in server logs only
+      console.warn("[jersey_number_changes] Audit insert note:", auditErr.message);
+    }
+
+    emitRealtimeEvent("players", "jersey_resolved", input.playerId);
+    return { player: updated as PlayerRecord, audit };
+  }
+
+  const state = await loadLocalState();
+  const idx = state.players.findIndex(
+    (p) => p.id === input.playerId && p.team_id === input.teamId
+  );
+  if (idx === -1) throw new Error("Player not found on team.");
+
+  state.players[idx] = {
+    ...state.players[idx],
+    jersey_number: input.newNumber,
+    updated_at: now,
+  };
+  if (!state.jersey_number_changes) {
+    state.jersey_number_changes = [];
+  }
+  state.jersey_number_changes.unshift(audit);
+  await persistLocalState(state);
+  emitRealtimeEvent("players", "jersey_resolved", input.playerId);
+  return { player: state.players[idx], audit };
 }
 
 export async function removePlayerFromTeam(
@@ -1835,6 +1985,58 @@ export async function listBallEvents(matchId: string, limit = 300): Promise<Ball
     .slice(-limit);
 }
 
+/**
+ * Batched lookup of ball-by-ball events for multiple matches in a single `.in()` query
+ * (eliminates N+1 per-match queries on Dashboard and Match Controller endpoints).
+ */
+export async function listBallEventsByMatchIds(
+  matchIds: string[],
+  limitPerMatch = 300
+): Promise<Record<string, BallEventRecord[]>> {
+  const grouped: Record<string, BallEventRecord[]> = {};
+  for (const id of matchIds) {
+    grouped[id] = [];
+  }
+  if (matchIds.length === 0) return grouped;
+
+  const sb = getSupabaseServerClient();
+  if (sb) {
+    const { data } = await sb
+      .from("ball_by_ball_events")
+      .select("*")
+      .in("match_id", matchIds)
+      .order("sequence_number", { ascending: true });
+
+    for (const row of (data as BallEventRecord[]) ?? []) {
+      const bucket = grouped[row.match_id];
+      if (bucket) {
+        bucket.push(row);
+      }
+    }
+    for (const id of matchIds) {
+      if (grouped[id].length > limitPerMatch) {
+        grouped[id] = grouped[id].slice(-limitPerMatch);
+      }
+    }
+    return grouped;
+  }
+
+  const state = await loadLocalState();
+  const idSet = new Set(matchIds);
+  for (const b of state.ball_by_ball_events) {
+    if (idSet.has(b.match_id)) {
+      grouped[b.match_id].push(b);
+    }
+  }
+  for (const id of matchIds) {
+    grouped[id].sort((a, b) => a.sequence_number - b.sequence_number);
+    if (grouped[id].length > limitPerMatch) {
+      grouped[id] = grouped[id].slice(-limitPerMatch);
+    }
+  }
+  return grouped;
+}
+
 export async function recordTossAndTransition(input: {
   matchId: string;
   tossWinnerTeamId: string;
@@ -1899,6 +2101,16 @@ export async function recordTossAndTransition(input: {
   return updated;
 }
 
+export class MatchDecidedError extends Error {
+  readonly code = "MATCH_DECIDED";
+  constructor(
+    message = "Scoring is locked because this match is already decided. Undo the last delivery or reopen the match before recording more balls."
+  ) {
+    super(message);
+    this.name = "MatchDecidedError";
+  }
+}
+
 export async function recordBallDelivery(input: {
   matchId: string;
   runsOffBat: number;
@@ -1912,6 +2124,9 @@ export async function recordBallDelivery(input: {
 }): Promise<{ match: MatchRecord; ball: BallEventRecord }> {
   const match = await getMatchById(input.matchId);
   if (!match) throw new Error("Match not found.");
+  if (isMatchDecided(match)) {
+    throw new MatchDecidedError();
+  }
   if (match.status !== "LIVE" && match.status !== "TOSS") {
     throw new Error(`Match must be LIVE to record deliveries (current: ${match.status}).`);
   }
@@ -2089,6 +2304,19 @@ export async function recordBallDelivery(input: {
         }),
   };
 
+  // Detect immediate 2nd-innings decision (target chased or chase exhausted with defending team ahead)
+  // so scoring locks immediately while allowing Undo Last Delivery or Finalize & Sync.
+  if (!isInn1 && !match.is_super_over) {
+    const projectedMatch: MatchRecord = { ...match, ...patch };
+    const teams = await listTeams();
+    const teamMap = new Map(teams.map((t) => [t.id, t]));
+    const decision = getMatchDecisionInfo(projectedMatch, { teamMap });
+    if (decision.decided && decision.winnerTeamId) {
+      patch.winner_team_id = decision.winnerTeamId;
+      patch.result_summary = decision.summary;
+    }
+  }
+
   const updatedMatch = await updateMatch(match.id, patch);
   emitRealtimeEvent("balls", "created", match.id);
   return { match: updatedMatch!, ball: ballRecord };
@@ -2144,6 +2372,8 @@ export async function undoLastBallDelivery(
 
   const updatedMatch = await updateMatch(match.id, {
     status: "LIVE",
+    winner_team_id: null,
+    result_summary: "",
     striker_player_id: lastBall.striker_id,
     non_striker_player_id: lastBall.non_striker_id,
     current_bowler_id: lastBall.bowler_id,
@@ -2162,6 +2392,61 @@ export async function undoLastBallDelivery(
 
   emitRealtimeEvent("balls", "undo", match.id);
   return { match: updatedMatch!, removedBall: lastBall };
+}
+
+export async function reopenMatch(
+  matchId: string,
+  options?: { superOver?: boolean }
+): Promise<MatchRecord> {
+  const match = await getMatchById(matchId);
+  if (!match) throw new Error("Match not found.");
+
+  const battingTeamId =
+    match.batting_team_id ||
+    (match.current_innings === 2
+      ? match.innings2_team_id || match.team_b_id
+      : match.innings1_team_id || match.team_a_id);
+  const bowlingTeamId =
+    match.bowling_team_id ||
+    (battingTeamId === match.team_a_id ? match.team_b_id : match.team_a_id);
+
+  let strikerId = match.striker_player_id;
+  let nonStrikerId = match.non_striker_player_id;
+  let bowlerId = match.current_bowler_id;
+
+  if (!strikerId || !nonStrikerId || !bowlerId) {
+    const [battingSquad, bowlingSquad] = await Promise.all([
+      listPlayers(battingTeamId),
+      listPlayers(bowlingTeamId),
+    ]);
+    if (!strikerId) strikerId = battingSquad[0]?.id || null;
+    if (!nonStrikerId) {
+      nonStrikerId =
+        battingSquad.find((p) => p.id !== strikerId)?.id || null;
+    }
+    if (!bowlerId) {
+      bowlerId =
+        bowlingSquad.find(
+          (p) => p.role === "BOWLER" || p.role === "ALL_ROUNDER"
+        )?.id ||
+        bowlingSquad[0]?.id ||
+        null;
+    }
+  }
+
+  const updated = await updateMatch(match.id, {
+    status: "LIVE",
+    winner_team_id: null,
+    result_summary: "",
+    is_super_over: Boolean(options?.superOver),
+    striker_player_id: strikerId,
+    non_striker_player_id: nonStrikerId,
+    current_bowler_id: bowlerId,
+  });
+
+  if (!updated) throw new Error("Failed to reopen match.");
+  emitRealtimeEvent("matches", "reopened", match.id);
+  return updated;
 }
 
 export async function switchToSecondInnings(matchId: string): Promise<MatchRecord> {
@@ -2492,6 +2777,7 @@ export async function completeMatchAndSyncRecords(input: {
     winner_team_id: computed.winnerTeamId,
     result_summary: input.resultSummary?.trim() || computed.summary,
     player_of_match_id: resolvedPomId,
+    is_super_over: false,
     striker_player_id: null,
     non_striker_player_id: null,
     current_bowler_id: null,
@@ -2625,6 +2911,22 @@ export async function listAuctionBids(playerId?: string): Promise<AuctionBidReco
   });
 }
 
+export class AuctionEligibilityError extends Error {
+  readonly statusCode: 400 | 409;
+  readonly code: AuctionEligibilityCode;
+
+  constructor(
+    message: string,
+    statusCode: 400 | 409 = 409,
+    code: AuctionEligibilityCode = "QUOTA_FULL"
+  ) {
+    super(message);
+    this.name = "AuctionEligibilityError";
+    this.statusCode = statusCode;
+    this.code = code;
+  }
+}
+
 export async function placeAuctionBid(input: {
   playerId: string;
   teamId: string;
@@ -2635,10 +2937,11 @@ export async function placeAuctionBid(input: {
   openingRaise?: boolean;
   actorUserId: string;
 }): Promise<{ bid: AuctionBidRecord; bidCount: number; incrementApplied: number; tierLabel: string }> {
-  const [config, player, team, allPlayers, existingBids] = await Promise.all([
+  const [config, player, team, allTeams, allPlayers, existingBids] = await Promise.all([
     getTournamentConfig(),
     getPlayerById(input.playerId),
     getTeamById(input.teamId),
+    listTeams(),
     listPlayers(),
     listAuctionBids(input.playerId),
   ]);
@@ -2648,6 +2951,22 @@ export async function placeAuctionBid(input: {
     throw new Error("This player is not currently on the auction block.");
   }
   if (!team) throw new Error("Bidding team not found.");
+
+  // Two-Phase Auction & Mandatory Playing XI Squad Quota Enforcement
+  const eligibility = evaluateTeamBidEligibility({
+    teams: allTeams,
+    players: allPlayers,
+    teamId: team.id,
+    playerRole: player.role,
+    maxSquadSize: team.max_squad_size || DEFAULT_MAX_SQUAD_SIZE,
+  });
+  if (!eligibility.eligible) {
+    throw new AuctionEligibilityError(
+      eligibility.reason || `${team.name} is not eligible to bid on this player.`,
+      409,
+      eligibility.code
+    );
+  }
 
   const validBids = existingBids.filter(
     (b) => b.status === "ACTIVE" || b.status === "OUTBID"
@@ -2830,15 +3149,29 @@ export async function putPlayerOnAuctionBlock(playerId: string): Promise<PlayerR
     throw new Error("Cannot stage a player who is already SOLD.");
   }
 
-  const allPlayers = await listPlayers();
-  for (const p of allPlayers) {
-    if (p.auction_status === "ON_BLOCK" && p.id !== playerId) {
-      await updatePlayer(p.id, { auction_status: "POOL" });
-    }
+  // Single batched update returning any other ON_BLOCK player(s) to POOL (eliminates N+1 loop)
+  const sb = getSupabaseServerClient();
+  const nowIso = new Date().toISOString();
+  if (sb) {
+    await sb
+      .from("players")
+      .update({ auction_status: "POOL", updated_at: nowIso })
+      .eq("auction_status", "ON_BLOCK")
+      .neq("id", playerId);
+  } else {
+    const state = await loadLocalState();
+    let changed = false;
+    state.players = state.players.map((p) => {
+      if (p.auction_status === "ON_BLOCK" && p.id !== playerId) {
+        changed = true;
+        return { ...p, auction_status: "POOL", updated_at: nowIso };
+      }
+      return p;
+    });
+    if (changed) await persistLocalState(state);
   }
 
   // If re-auctioning an UNSOLD player, clear any cancelled bids and start clean at bid_count = 0
-  const sb = getSupabaseServerClient();
   if (player.auction_status === "UNSOLD") {
     if (sb) {
       await sb
@@ -3052,6 +3385,22 @@ export async function finalizeAuctionPlayer(
     throw new Error("Winning team has insufficient remaining purse.");
   }
 
+  // Enforce Two-Phase Squad Quotas & 11-player Wait Gate on hammer sale
+  const hammerEligibility = evaluateTeamBidEligibility({
+    teams: state.teams,
+    players: state.players,
+    teamId: winningBid.team_id,
+    playerRole: state.players[playerIdx].role,
+    maxSquadSize: state.teams[teamIdx].max_squad_size || DEFAULT_MAX_SQUAD_SIZE,
+  });
+  if (!hammerEligibility.eligible) {
+    throw new AuctionEligibilityError(
+      hammerEligibility.reason || "Winning team violates Phase 1 squad quota rules.",
+      409,
+      hammerEligibility.code
+    );
+  }
+
   // Atomic commit: deduct purse, mark bid WON, assign player & sold_price, clear block
   state.teams[teamIdx] = {
     ...state.teams[teamIdx],
@@ -3094,6 +3443,8 @@ export interface AuctionTeamDirectoryEntry extends TeamRecord {
   slotsLeft: number;
   maxAllowedBid: number;
   reservedAmount: number;
+  composition: TeamSquadComposition;
+  eligibility: AuctionRoleEligibilityResult;
 }
 
 export interface AuctionConsoleSnapshot {
@@ -3105,6 +3456,7 @@ export interface AuctionConsoleSnapshot {
   activeBidCount: number;
   highestActiveBid: AuctionBidRecord | null;
   nextBidPreview: ReturnType<typeof calculateNextBidDetails> | null;
+  phaseState: AuctionPhaseSummary;
   dataMode: "supabase" | "local-fallback";
 }
 
@@ -3150,8 +3502,10 @@ export async function getAuctionConsoleSnapshot(
       )
     : null;
 
+  const phaseState = computeAuctionPhaseState(teams, allPlayers);
+
   const enrichedTeams: AuctionTeamDirectoryEntry[] = teams.map((t) => {
-    const squadCount = players.filter((p) => p.team_id === t.id).length;
+    const squadCount = allPlayers.filter((p) => p.team_id === t.id).length;
     const maxSquad = t.max_squad_size || DEFAULT_MAX_SQUAD_SIZE;
     const check = validateTeamPurseForBid({
       purseRemaining: t.purse_remaining,
@@ -3160,6 +3514,13 @@ export async function getAuctionConsoleSnapshot(
       maxSquadSize: maxSquad,
       minSlotReserve: config.min_slot_reserve ?? DEFAULT_MIN_SLOT_RESERVE,
     });
+    const eligibility = evaluateTeamBidEligibility({
+      teams,
+      players: allPlayers,
+      teamId: t.id,
+      playerRole: activePlayer?.role ?? null,
+      maxSquadSize: maxSquad,
+    });
     return {
       ...t,
       max_squad_size: maxSquad,
@@ -3167,6 +3528,8 @@ export async function getAuctionConsoleSnapshot(
       slotsLeft: check.slotsRemaining,
       maxAllowedBid: check.maxAllowedBid,
       reservedAmount: check.reservedAmount,
+      composition: eligibility.composition,
+      eligibility,
     };
   });
 
@@ -3179,6 +3542,7 @@ export async function getAuctionConsoleSnapshot(
     activeBidCount,
     highestActiveBid,
     nextBidPreview,
+    phaseState,
     dataMode: getDataMode(),
   };
 }
@@ -3206,19 +3570,16 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
     tournamentRecords
   );
 
-  const playedMatches = matches.filter(
-    (m) =>
-      m.status === "LIVE" ||
-      m.status === "TOSS" ||
-      m.status === "INNINGS_BREAK" ||
-      m.status === "COMPLETED"
-  );
-  const recentBalls: Record<string, BallEventRecord[]> = {};
-  await Promise.all(
-    playedMatches.map(async (m) => {
-      recentBalls[m.id] = await listBallEvents(m.id, 500);
-    })
-  );
+  const playedMatchIds = matches
+    .filter(
+      (m) =>
+        m.status === "LIVE" ||
+        m.status === "TOSS" ||
+        m.status === "INNINGS_BREAK" ||
+        m.status === "COMPLETED"
+    )
+    .map((m) => m.id);
+  const recentBalls = await listBallEventsByMatchIds(playedMatchIds, 500);
 
   return {
     config,
@@ -3233,11 +3594,18 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
 }
 
 /**
- * Public-safe dashboard snapshot with all private PII and internal IDs stripped
- * (no player phone/email/DOB, no team principal email/phone, no controller user IDs).
+ * Public-safe dashboard snapshot with all private PII and internal actor IDs stripped
+ * (no player phone/email/DOB/user ID, no team principal email/phone, no controller/bidder user IDs).
  */
 export async function getPublicDashboardSnapshot(): Promise<DashboardSnapshot> {
   const full = await getDashboardSnapshot();
+  const scrubbedBalls: Record<string, BallEventRecord[]> = {};
+  for (const [mid, list] of Object.entries(full.recentBalls)) {
+    scrubbedBalls[mid] = list.map((b) => ({
+      ...b,
+      created_by_user_id: null,
+    }));
+  }
   return {
     ...full,
     teams: full.teams.map((t) => ({
@@ -3250,10 +3618,16 @@ export async function getPublicDashboardSnapshot(): Promise<DashboardSnapshot> {
       contact_phone: undefined,
       contact_email: undefined,
       date_of_birth: undefined,
+      registered_by_user_id: undefined,
     })),
     matches: full.matches.map((m) => ({
       ...m,
       controller_user_id: null,
+    })),
+    recentBalls: scrubbedBalls,
+    auctionBids: full.auctionBids.map((b) => ({
+      ...b,
+      placed_by_user_id: null,
     })),
   };
 }

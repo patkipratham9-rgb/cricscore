@@ -2,6 +2,7 @@ import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
 import { NextResponse, type NextRequest } from "next/server";
+import { requireRole } from "@/lib/security/auth-guard";
 import { getClientIp } from "@/lib/security/rate-limit";
 import { checkIpRateLimit, recordIpFailure } from "@/lib/store";
 import { getCloudflareEnv } from "@/lib/cloudflare-env";
@@ -13,6 +14,9 @@ import {
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: NextRequest) {
+  const guard = await requireRole(["USER", "TEAM", "CONTROLLER", "ADMIN"]);
+  if ("error" in guard) return guard.error;
+
   try {
     const clientIp = getClientIp(request);
     const ipLimit = await checkIpRateLimit(clientIp, "upload-photo");

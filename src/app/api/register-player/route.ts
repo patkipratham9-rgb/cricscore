@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { validateComplianceSubmission } from "@/lib/compliance";
+import { requireRole } from "@/lib/security/auth-guard";
 import { getClientIp } from "@/lib/security/rate-limit";
 import { validateHoneypot, verifyTurnstileToken } from "@/lib/security/turnstile";
 import { checkIpRateLimit, createPlayer, recordIpFailure } from "@/lib/store";
@@ -17,6 +19,9 @@ const registerPlayerSchema = z.object({
   bowling_style: z.string().trim().min(2).max(64),
   stats_summary: z.string().trim().min(10, "Provide a brief career stats or bio summary (min 10 chars).").max(800),
   photo_url: z.string().trim().max(1000).optional(),
+  acceptedTerms: z.boolean().optional(),
+  guardianConsent: z.boolean().optional(),
+  guardianEmail: z.string().max(160).optional().nullable(),
   turnstileToken: z.string().optional(),
   website: z.string().optional(),
   company_fax: z.string().optional(),
@@ -36,6 +41,9 @@ function computeAgeFromDob(dob?: string | null): number | null {
 }
 
 export async function POST(request: NextRequest) {
+  const guard = await requireRole(["USER", "TEAM", "CONTROLLER", "ADMIN"]);
+  if ("error" in guard) return guard.error;
+
   try {
     const body = await request.json();
 
@@ -71,6 +79,19 @@ export async function POST(request: NextRequest) {
     }
 
     const data = parsed.data;
+
+    const compliance = validateComplianceSubmission({
+      acceptedTerms: data.acceptedTerms,
+      dateOfBirth: data.date_of_birth,
+      age: data.age,
+      guardianConsent: data.guardianConsent,
+      guardianEmail: data.guardianEmail,
+      requireAgeOrDob: true,
+    });
+    if (!compliance.ok) {
+      return NextResponse.json({ error: compliance.error }, { status: 400 });
+    }
+
     const turnstile = await verifyTurnstileToken(data.turnstileToken, clientIp);
     if (!turnstile.passed) {
       await recordIpFailure(clientIp, "register-player");
@@ -105,6 +126,7 @@ export async function POST(request: NextRequest) {
       date_of_birth: data.date_of_birth || null,
       contact_phone: data.contact_phone,
       contact_email: data.contact_email,
+      registered_by_user_id: guard.session.sub,
       jersey_number: data.jersey_number ?? null,
       role: data.role,
       nationality: data.nationality || "India",
@@ -119,12 +141,14 @@ export async function POST(request: NextRequest) {
       is_playing_xi: false,
     });
 
+    const shortCode = player.id.slice(0, 8).toUpperCase();
     return NextResponse.json(
       {
         player,
-        registrationId: player.id.slice(0, 8).toUpperCase(),
+        registrationId: shortCode,
+        referenceId: `REG-${shortCode}`,
         message:
-          "Registration submitted. Your profile is pending Admin review and base price assignment.",
+          "Registration submitted. Your Reference ID has also been saved to your User Panel (/account).",
       },
       { status: 201 }
     );

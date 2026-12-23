@@ -191,10 +191,10 @@ const EXPLICIT_PUBLIC_ROUTES = new Set<string>([
   "src/app/api/contact/route.ts", // public Turnstile + honeypot form
   "src/app/api/contact/status/route.ts", // rate-limited ticket lookup
   "src/app/api/dashboard/route.ts", // public live broadcast feed
+  "src/app/api/auction/viewer/route.ts", // public scrubbed read-only live auction room feed (personal registrations gated by getServerSession)
   "src/app/api/realtime/stream/route.ts", // opaque SSE tick stream
-  "src/app/api/register-player/route.ts", // public Turnstile + honeypot player registration
   "src/app/api/register-player/status/route.ts", // rate-limited player status lookup
-  "src/app/api/uploads/player-photo/route.ts", // public registration photo upload (magic-byte validated)
+  "src/app/api/privacy/consent/route.ts", // public HttpOnly cookie consent preferences
   "src/app/api/uploads/player-photo/[filename]/route.ts", // public headshot serving
   "src/app/api/uploads/team-logo/[filename]/route.ts", // public team logo serving
   "src/app/api/gw/route.ts", // unified encrypted RPC dispatcher (enforces per-opcode RBAC downstream)
@@ -302,8 +302,8 @@ function scanCookieSettings(): number {
     const r = rel(file);
     const content = fs.readFileSync(file, "utf8");
 
-    // Check every response.cookies.set(cookieName, ..., { ... }) options block
-    const cookieRegex = /\.cookies\.set\s*\(\s*([^,]+),[\s\S]*?\{([\s\S]*?)\}\s*\)/g;
+    // Check every outgoing response.cookies.set / cookieStore.set options block
+    const cookieRegex = /(?:(?<!request)\.cookies|cookieStore)\.set\s*\(\s*([^,]+),[^;]*?\{([\s\S]*?)\}\s*\)/g;
     let match: RegExpExecArray | null;
     while ((match = cookieRegex.exec(content)) !== null) {
       cookieSetCalls += 1;
@@ -312,6 +312,10 @@ function scanCookieSettings(): number {
       const line = lineOf(content, match.index);
       const isDoubleSubmitCsrfCookie =
         r === "src/middleware.ts" && cookieKeyExpr === "GATE_COOKIE";
+      const isConsentPreferenceCookie =
+        r === "src/app/api/privacy/consent/route.ts" &&
+        cookieKeyExpr === "COOKIE_CONSENT_NAME";
+      const isRotatingRefreshCookie = cookieKeyExpr === "REFRESH_COOKIE_NAME";
 
       if (!isDoubleSubmitCsrfCookie && !/httpOnly\s*:\s*true\b/.test(optionsBlock)) {
         findings.push({
@@ -322,7 +326,17 @@ function scanCookieSettings(): number {
           message: `Auth/session cookie (${cookieKeyExpr}) set without \`httpOnly: true\`.`,
         });
       }
-      if (!/sameSite\s*:\s*["']strict["']/i.test(optionsBlock)) {
+      if (isConsentPreferenceCookie || isRotatingRefreshCookie) {
+        if (!/sameSite\s*:\s*["'](?:lax|strict)["']/i.test(optionsBlock)) {
+          findings.push({
+            severity: "ERROR",
+            category: "COOKIES",
+            file: r,
+            line,
+            message: `Cookie (${cookieKeyExpr}) must set \`sameSite: "lax"\` or \`"strict"\`.`,
+          });
+        }
+      } else if (!/sameSite\s*:\s*["']strict["']/i.test(optionsBlock)) {
         findings.push({
           severity: "ERROR",
           category: "COOKIES",
@@ -340,6 +354,16 @@ function scanCookieSettings(): number {
           message: `Cookie (${cookieKeyExpr}) missing \`secure\` flag or hardcoding \`secure: false\`.`,
         });
       }
+    }
+
+    // Never trust supabase.auth.getSession() for server-side authentication or RBAC
+    if (/\bauth\.getSession\s*\(/.test(content)) {
+      findings.push({
+        severity: "ERROR",
+        category: "ROUTE_AUTH",
+        file: r,
+        message: "Use supabase.auth.getUser() instead of getSession() for server-side verification.",
+      });
     }
 
     // Disallow client-side document.cookie writes, session cookie reads, or localStorage JWT storage

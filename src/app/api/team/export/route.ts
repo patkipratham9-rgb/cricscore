@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { escapeCsvCell } from "@/lib/csv";
+import { formatDateTimeIST } from "@/lib/date-ist";
 import { requireRole } from "@/lib/security/auth-guard";
 import {
   computeAuctionCompletionState,
@@ -85,7 +86,7 @@ export async function GET(request: NextRequest) {
   }
 
   const purseSpent = Math.max(0, team.purse_limit - team.purse_remaining);
-  const generatedAt = new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC";
+  const generatedAt = formatDateTimeIST(new Date(), { includeSeconds: true });
 
   const lines: string[] = [];
   lines.push(

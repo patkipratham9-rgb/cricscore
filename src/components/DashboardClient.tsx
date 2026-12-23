@@ -18,11 +18,22 @@ import Link from "next/link";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { Footer } from "@/components/Footer";
 import { LiveMatchCard } from "@/components/LiveMatchCard";
+import {
+  AnimatedMetricValue,
+  MotionTabContent,
+  MotionTabPill,
+  StaggerContainer,
+  StaggerItem,
+} from "@/components/MotionPrimitives";
 import { Navbar } from "@/components/Navbar";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { TeamLogo } from "@/components/TeamLogo";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
-import { calculateNextBidDetails } from "@/lib/auction";
+import {
+  calculateNextBidDetails,
+  evaluateTeamBidEligibility,
+} from "@/lib/auction";
+import { formatDateIST } from "@/lib/date-ist";
 import { apiFetch, OP_AUCTION_BID, OP_DASHBOARD } from "@/lib/client-api";
 import { formatCurrencyINR, formatOvers } from "@/lib/scoring";
 import type { DashboardSnapshot, SessionPayload } from "@/types";
@@ -193,6 +204,17 @@ export function DashboardClient({
   );
 
   const canBid = session && (session.role === "TEAM" || session.role === "ADMIN");
+  const activeBidTeamId =
+    session?.role === "TEAM" ? session.teamId || "" : biddingTeamId;
+  const activeBidEligibility = useMemo(() => {
+    if (!activeAuctionPlayer || !activeBidTeamId) return null;
+    return evaluateTeamBidEligibility({
+      teams: snapshot.teams,
+      players: snapshot.players,
+      teamId: activeBidTeamId,
+      playerRole: activeAuctionPlayer.role,
+    });
+  }, [activeAuctionPlayer, activeBidTeamId, snapshot.teams, snapshot.players]);
 
   async function handleQuickBid(increment: number) {
     if (!activeAuctionPlayer || !canBid) return;
@@ -379,9 +401,13 @@ export function DashboardClient({
                       Highest Active Bid
                     </p>
                     <p className="mt-1 font-mono text-2xl font-extrabold text-[#0F172A] tabular-nums sm:text-3xl">
-                      {highestActiveBid
-                        ? formatCurrencyINR(highestActiveBid.bid_amount)
-                        : formatCurrencyINR(activeAuctionPlayer.base_price)}
+                      <AnimatedMetricValue
+                        value={
+                          highestActiveBid
+                            ? formatCurrencyINR(highestActiveBid.bid_amount)
+                            : formatCurrencyINR(activeAuctionPlayer.base_price)
+                        }
+                      />
                     </p>
                     <p className="mt-1 text-xs font-semibold text-[#EA580C]">
                       {highestBidTeam
@@ -427,16 +453,22 @@ export function DashboardClient({
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      {[100000, 250000, 500000].map((inc) => (
-                        <button
-                          key={inc}
-                          disabled={bidBusy}
-                          onClick={() => handleQuickBid(inc)}
-                          className="rounded-lg border border-[#EA580C]/60 bg-[#EA580C]/15 px-3 py-1.5 font-mono text-xs font-bold text-[#EA580C] transition hover:bg-[#EA580C] hover:text-slate-950 disabled:opacity-50"
-                        >
-                          +{formatCurrencyINR(inc)}
-                        </button>
-                      ))}
+                      {activeBidEligibility && !activeBidEligibility.eligible ? (
+                        <span className="rounded-lg border border-[#DC2626]/40 bg-[#DC2626]/10 px-3 py-1.5 text-xs font-bold text-[#DC2626]">
+                          {activeBidEligibility.statusBadge || activeBidEligibility.reason}
+                        </span>
+                      ) : (
+                        [100000, 250000, 500000].map((inc) => (
+                          <button
+                            key={inc}
+                            disabled={bidBusy}
+                            onClick={() => handleQuickBid(inc)}
+                            className="rounded-lg border border-[#EA580C]/60 bg-[#EA580C]/15 px-3 py-1.5 font-mono text-xs font-bold text-[#C2410C] transition hover:bg-[#EA580C] hover:text-white disabled:opacity-50"
+                          >
+                            +{formatCurrencyINR(inc)}
+                          </button>
+                        ))
+                      )}
                     </div>
                   </div>
                 )}
@@ -714,23 +746,34 @@ export function DashboardClient({
                     { id: "wickets", label: "Wickets" },
                     { id: "mvp", label: "MVP" },
                   ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setLeaderboardTab(tab.id)}
-                    className={`rounded-md px-2.5 py-1 transition ${
-                      leaderboardTab === tab.id
-                        ? "bg-[#1D4ED8] text-white"
-                        : "text-[#64748B] hover:text-[#0F172A]"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+                ).map((tab) => {
+                  const active = leaderboardTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setLeaderboardTab(tab.id)}
+                      className={`relative rounded-md px-2.5 py-1 transition ${
+                        active
+                          ? "text-white"
+                          : "text-[#64748B] hover:text-[#0F172A]"
+                      }`}
+                    >
+                      {active && (
+                        <MotionTabPill
+                          layoutId="dashboard-leaderboard-tab"
+                          className="absolute inset-0 rounded-md bg-[#1D4ED8]"
+                        />
+                      )}
+                      <span className="relative z-10">{tab.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="mt-3.5 space-y-2.5">
+            <MotionTabContent tabKey={leaderboardTab} className="mt-3.5">
+              <StaggerContainer className="space-y-2.5">
               {(leaderboardTab === "runs"
                 ? topScorers
                 : leaderboardTab === "wickets"
@@ -766,7 +809,7 @@ export function DashboardClient({
                     ? ((totalRuns / totalBallsFaced) * 100).toFixed(1)
                     : "0.0";
                 return (
-                  <div
+                  <StaggerItem
                     key={p.id}
                     className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] px-3.5 py-2.5"
                   >
@@ -774,7 +817,7 @@ export function DashboardClient({
                       <span
                         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-black ${
                           idx === 0
-                            ? "bg-[#EA580C] text-slate-950 shadow-glow-orange"
+                            ? "bg-[#EA580C] text-white shadow-glow-orange"
                             : "bg-[#FFFFFF] border border-[#E2E8F0] text-[#334155]"
                         }`}
                       >
@@ -841,10 +884,11 @@ export function DashboardClient({
                         </>
                       )}
                     </div>
-                  </div>
+                  </StaggerItem>
                 );
               })}
-            </div>
+              </StaggerContainer>
+            </MotionTabContent>
           </div>
         </section>
 
@@ -1055,10 +1099,7 @@ export function DashboardClient({
                             <span className="truncate">{m.venue}</span>
                           </span>
                           <span className="shrink-0 font-mono">
-                            {dateObj.toLocaleDateString("en-IN", {
-                              day: "2-digit",
-                              month: "short",
-                            })}
+                            {formatDateIST(dateObj)}
                           </span>
                         </div>
                       )}

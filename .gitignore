@@ -11,6 +11,8 @@ build/
 .vinext/
 .cloudflare/
 .wrangler/
+.bla-hardened/
+*.map
 
 # Local runtime data & uploaded files
 .local-data/
@@ -21,6 +23,10 @@ build/
 !.env.example
 .cf-secrets.env
 .dev.vars
+*.key
+*.p12
+*.pfx
+credentials*.json
 
 # TypeScript & caches
 *.tsbuildinfo

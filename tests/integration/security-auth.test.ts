@@ -201,6 +201,8 @@ describe("API Integration & Security Tests (Auth, Anti-Bot, Lockout, RBAC, 2FA)"
           email: "weak1@cricscore.test",
           displayName: "Weak Password User",
           password: "weakpassword",
+          dateOfBirth: "1998-06-10",
+          acceptedTerms: true,
           turnstileToken: "dev-verified-token-001",
         })
       );
@@ -212,6 +214,8 @@ describe("API Integration & Security Tests (Auth, Anti-Bot, Lockout, RBAC, 2FA)"
           email: "strong1@cricscore.test",
           displayName: "Strong User",
           password: "StrongPassword123",
+          dateOfBirth: "1998-06-10",
+          acceptedTerms: true,
           turnstileToken: "dev-verified-token-002",
         })
       );

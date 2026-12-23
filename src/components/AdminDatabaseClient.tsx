@@ -10,7 +10,6 @@ import {
   Copy,
   Database,
   Download,
-  EyeOff,
   HardDrive,
   Lock,
   RefreshCw,
@@ -19,11 +18,20 @@ import {
   Table2,
   X,
 } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import {
+  adminFadeSlideUp,
+  AdminSkeletonShimmer,
+  adminStaggerContainer,
+  AnimatedCounter,
+} from "@/components/AdminMotion";
+import { AdminSessionGuard } from "@/components/AdminSessionGuard";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { apiFetch, OP_ADMIN_DATABASE } from "@/lib/client-api";
 import { escapeCsvCell } from "@/lib/csv";
+import { formatDateTimeIST } from "@/lib/date-ist";
 import type {
   DatabaseInspectorPayload,
   InspectableTableName,
@@ -119,7 +127,7 @@ function formatCellValue(column: string, value: unknown): string {
   }
   if (typeof value === "string") {
     if (column.endsWith("_at") && !Number.isNaN(Date.parse(value))) {
-      return new Date(value).toISOString().replace("T", " ").slice(0, 19) + " UTC";
+      return formatDateTimeIST(value, { includeSeconds: true });
     }
     return value;
   }
@@ -141,6 +149,7 @@ export function AdminDatabaseClient({
   const [limit, setLimit] = useState<number | "all">(initialData.limit);
   const [searchQuery, setSearchQuery] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const prefersReducedMotion = useReducedMotion();
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -226,6 +235,11 @@ export function AdminDatabaseClient({
           ]}
         />
 
+        <AdminSessionGuard
+          sessionExp={session.exp}
+          nextPath="/admin/database"
+        />
+
         {/* Header */}
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-5">
           <div>
@@ -288,7 +302,7 @@ export function AdminDatabaseClient({
                     Supabase PostgreSQL Connection
                   </h2>
                   <p className="font-mono text-[11px] text-[#64748B]">
-                    NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY
+                    Server-Side Encrypted PostgreSQL Connection
                   </p>
                 </div>
               </div>
@@ -338,16 +352,11 @@ export function AdminDatabaseClient({
               </div>
             </div>
 
-            <div className="mt-3 rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] px-3 py-2 text-xs text-[#334155]">
-              {data.supabase.connected ? (
-                <span className="block truncate font-mono text-[11px]" title={data.supabase.host || ""}>
-                  Host: {data.supabase.host || "Configured"} · Checked{" "}
-                  {new Date(data.checkedAt).toISOString().replace("T", " ").slice(0, 19)} UTC
-                </span>
-              ) : (
+            {!data.supabase.connected && data.supabase.error && (
+              <div className="mt-3 rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] px-3 py-2 text-xs text-[#334155]">
                 <span>{data.supabase.error}</span>
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
           {/* Storage Bucket Check (player-photos) */}
@@ -414,10 +423,6 @@ export function AdminDatabaseClient({
                 </div>
               </div>
             </div>
-
-            <div className="mt-3 rounded-lg border border-[#E2E8F0] bg-[#EEF2F7] px-3 py-2 text-xs text-[#334155]">
-              {data.storage.detail}
-            </div>
           </div>
         </section>
 
@@ -432,20 +437,37 @@ export function AdminDatabaseClient({
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          <motion.div
+            variants={prefersReducedMotion ? undefined : adminStaggerContainer}
+            initial={prefersReducedMotion ? false : "hidden"}
+            animate="visible"
+            className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7"
+          >
             {data.tableCounts.map((item) => {
               const isSelected = item.table === selectedTable;
               return (
-                <button
+                <motion.button
                   key={item.table}
+                  variants={prefersReducedMotion ? undefined : adminFadeSlideUp}
                   type="button"
                   onClick={() => fetchTableState(item.table, limit)}
-                  className={`group flex flex-col items-start justify-between rounded-xl border p-3.5 text-left transition ${
+                  className={`relative group flex flex-col items-start justify-between rounded-xl border p-3.5 text-left transition ${
                     isSelected
                       ? "border-[#1D4ED8] bg-[#1D4ED8]/10 shadow-[0_2px_10px_rgba(29,78,216,0.12)]"
                       : "border-[#E2E8F0] bg-[#FFFFFF] shadow-[0_2px_12px_rgba(15,23,42,0.06)] hover:border-[#1D4ED8]/50 hover:bg-[#EEF2F7]/50"
                   }`}
                 >
+                  {isSelected && (
+                    <motion.span
+                      layoutId="db-active-table-ring"
+                      transition={
+                        prefersReducedMotion
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 460, damping: 36 }
+                      }
+                      className="pointer-events-none absolute inset-0 rounded-xl border-2 border-[#1D4ED8]"
+                    />
+                  )}
                   <span
                     className={`w-full truncate font-mono text-[11px] font-semibold ${
                       isSelected ? "text-[#1D4ED8]" : "text-[#334155]"
@@ -455,7 +477,7 @@ export function AdminDatabaseClient({
                     {TABLE_LABELS[item.table]}
                   </span>
                   <div className="mt-2 font-mono text-2xl font-bold tabular-nums text-[#0F172A]">
-                    {item.count.toLocaleString("en-IN")}
+                    <AnimatedCounter value={item.count} />
                   </div>
                   <span
                     className={`mt-1 text-[10px] font-bold uppercase tracking-wider ${
@@ -468,10 +490,10 @@ export function AdminDatabaseClient({
                   >
                     {item.error ? "Error" : isSelected ? "Active" : "Rows"}
                   </span>
-                </button>
+                </motion.button>
               );
             })}
-          </div>
+          </motion.div>
         </section>
 
         {/* Read-Only Table Switcher & Record Preview */}
@@ -548,20 +570,13 @@ export function AdminDatabaseClient({
             </div>
           </div>
 
-          {/* Redaction Notice Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#EEF2F7]/70 px-4 py-2">
-            <span className="font-mono text-[11px] font-medium text-[#64748B]">
-              Click any table card above to switch the preview.
-            </span>
-
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1 font-mono text-[10px] font-medium text-[#64748B]">
-              <EyeOff className="h-3 w-3 text-[#EA580C]" />
-              Redacted: {data.excludedColumns.join(", ")}
-            </span>
-          </div>
-
           {/* Records Table */}
-          <div className={`overflow-x-auto transition-opacity ${loading ? "opacity-50" : "opacity-100"}`}>
+          {loading ? (
+            <div className="p-4">
+              <AdminSkeletonShimmer rows={5} />
+            </div>
+          ) : (
+          <div className="overflow-x-auto">
             {filteredRows.length === 0 ? (
               <div className="px-6 py-12 text-center">
                 <p className="font-mono text-sm font-semibold text-[#0F172A]">
@@ -591,8 +606,14 @@ export function AdminDatabaseClient({
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0]">
                   {filteredRows.map((row, idx) => (
-                    <tr
+                    <motion.tr
                       key={String(row.id ?? row.player_id ?? idx)}
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: prefersReducedMotion ? 0 : 0.16,
+                        delay: prefersReducedMotion ? 0 : Math.min(idx * 0.02, 0.25),
+                      }}
                       className="transition hover:bg-[#EEF2F7]/65"
                     >
                       {data.columns.map((col) => {
@@ -646,12 +667,13 @@ export function AdminDatabaseClient({
                           </td>
                         );
                       })}
-                    </tr>
+                    </motion.tr>
                   ))}
                 </tbody>
               </table>
             )}
           </div>
+          )}
         </section>
       </main>
 

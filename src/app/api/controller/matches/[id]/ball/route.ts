@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { isMatchDecided } from "@/lib/scoring";
 import { requireRole } from "@/lib/security/auth-guard";
 import {
   getMatchById,
+  MatchDecidedError,
   recordBallDelivery,
   undoLastBallDelivery,
 } from "@/lib/store";
@@ -45,6 +47,17 @@ export async function POST(
       );
     }
 
+    if (isMatchDecided(match)) {
+      return NextResponse.json(
+        {
+          error:
+            "Scoring is locked because this match is already decided. Undo the last delivery or reopen the match before scoring again.",
+          code: "MATCH_DECIDED",
+        },
+        { status: 409 }
+      );
+    }
+
     const body = await request.json();
     const parsed = ballSchema.safeParse(body);
     if (!parsed.success) {
@@ -61,6 +74,19 @@ export async function POST(
     });
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
+    if (
+      err instanceof MatchDecidedError ||
+      (err instanceof Error && err.message.includes("MATCH_DECIDED"))
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Scoring is locked because this match is already decided. Undo the last delivery or reopen the match before scoring again.",
+          code: "MATCH_DECIDED",
+        },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to score ball." },
       { status: 400 }
