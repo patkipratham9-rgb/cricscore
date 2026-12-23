@@ -1,18 +1,24 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useState } from "react";
 import {
   Award,
   Calendar,
+  ChevronDown,
+  ChevronUp,
   Flame,
   Gavel,
   MapPin,
   Search,
+  Shield,
   Sparkles,
   Trophy,
+  UserCheck,
   UserPlus,
+  Users,
   Wallet,
 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -33,7 +39,7 @@ import {
   calculateNextBidDetails,
   evaluateTeamBidEligibility,
 } from "@/lib/auction";
-import { formatDateIST } from "@/lib/date-ist";
+import { formatDateIST, formatDateTimeIST } from "@/lib/date-ist";
 import { apiFetch, OP_AUCTION_BID, OP_DASHBOARD } from "@/lib/client-api";
 import { formatCurrencyINR, formatOvers } from "@/lib/scoring";
 import type { DashboardSnapshot, SessionPayload } from "@/types";
@@ -85,6 +91,52 @@ export function DashboardClient({
 
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [autoExpandDetails, setAutoExpandDetails] = useState(false);
+  const [expandedTeamIds, setExpandedTeamIds] = useState<string[]>([]);
+  const prefersReducedMotion = useReducedMotion();
+
+  const toggleExpandedTeam = useCallback((teamId: string) => {
+    setExpandedTeamIds((prev) =>
+      prev.includes(teamId)
+        ? prev.filter((id) => id !== teamId)
+        : [...prev, teamId]
+    );
+  }, []);
+
+  const allTeamsExpanded =
+    snapshot.teams.length > 0 &&
+    expandedTeamIds.length >= snapshot.teams.length;
+
+  const toggleExpandAllTeams = useCallback(() => {
+    if (allTeamsExpanded) {
+      setExpandedTeamIds([]);
+    } else {
+      setExpandedTeamIds(snapshot.teams.map((t) => t.id));
+    }
+  }, [allTeamsExpanded, snapshot.teams]);
+
+  const playersByTeamId = useMemo(() => {
+    const map = new Map<string, typeof snapshot.players>();
+    for (const p of snapshot.players) {
+      if (!p.team_id) continue;
+      const list = map.get(p.team_id) ?? [];
+      list.push(p);
+      map.set(p.team_id, list);
+    }
+    return map;
+  }, [snapshot.players]);
+
+  const matchesByTeamId = useMemo(() => {
+    const map = new Map<string, typeof snapshot.matches>();
+    for (const m of snapshot.matches) {
+      const aList = map.get(m.team_a_id) ?? [];
+      aList.push(m);
+      map.set(m.team_a_id, aList);
+      const bList = map.get(m.team_b_id) ?? [];
+      bList.push(m);
+      map.set(m.team_b_id, bList);
+    }
+    return map;
+  }, [snapshot.matches]);
 
   // Active / Featured Live Match
   const activeMatches = useMemo(
@@ -624,16 +676,37 @@ export function DashboardClient({
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Points Table */}
           <div className="broadcast-card overflow-hidden p-5 lg:col-span-7">
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3.5">
-              <div className="flex items-center gap-2">
-                <Trophy className="h-5 w-5 text-[#1D4ED8]" />
-                <h2 className="font-display text-base font-bold tracking-tight text-[#0F172A]">
-                  Tournament Points Table
-                </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3.5">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Trophy className="h-5 w-5 text-[#1D4ED8]" />
+                  <h2 className="font-display text-base font-bold tracking-tight text-[#0F172A]">
+                    Tournament Points Table
+                  </h2>
+                </div>
+                <p className="mt-0.5 text-[11px] font-semibold text-[#64748B]">
+                  Top 4 Qualify · Auto-updated on Match Completion · Click any team for full franchise profile &amp; squad
+                </p>
               </div>
-              <span className="text-[11px] font-semibold text-[#64748B]">
-                Top 4 Qualify · Auto-updated on Match Completion
-              </span>
+              {snapshot.teams.length > 0 && (
+                <button
+                  type="button"
+                  onClick={toggleExpandAllTeams}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F4F6FA] px-3 text-xs font-semibold text-[#1D4ED8] transition hover:border-[#1D4ED8]/50 hover:bg-[#EEF2F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+                >
+                  {allTeamsExpanded ? (
+                    <>
+                      <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                      <span>Collapse All</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                      <span>Expand All Team Info</span>
+                    </>
+                  )}
+                </button>
+              )}
             </div>
 
             <div className="mt-3 overflow-x-auto">
@@ -641,90 +714,496 @@ export function DashboardClient({
                 <thead>
                   <tr className="border-b border-[#E2E8F0] text-[11px] uppercase tracking-wider text-[#64748B]">
                     <th className="py-2.5 pr-2">#</th>
-                    <th className="py-2.5 pr-3">Team</th>
+                    <th className="py-2.5 pr-3">Team &amp; Franchise Info</th>
                     <th className="px-2 py-2.5 text-center">P</th>
                     <th className="px-2 py-2.5 text-center">W</th>
                     <th className="px-2 py-2.5 text-center">L</th>
+                    <th className="px-2 py-2.5 text-center">T</th>
                     <th className="px-2 py-2.5 text-right">NRR</th>
                     <th className="px-2 py-2.5 text-center">Pts</th>
-                    <th className="py-2.5 pl-2 text-right">Form</th>
+                    <th className="px-2 py-2.5 text-right">Form</th>
+                    <th className="py-2.5 pl-2 text-right">Info</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0]">
                   {snapshot.teams.length === 0 && (
                     <tr>
                       <td
-                        colSpan={8}
+                        colSpan={10}
                         className="py-8 text-center text-xs text-[#64748B]"
                       >
                         No teams registered yet. Standings will populate once teams and matches are added.
                       </td>
                     </tr>
                   )}
-                  {snapshot.teams.map((t, index) => (
-                    <tr
-                      key={t.id}
-                      className="transition hover:bg-[#EEF2F7]"
-                    >
-                      <td className="py-3 pr-2 font-mono font-bold text-[#64748B]">
-                        {index + 1}
-                      </td>
-                      <td className="py-3 pr-3">
-                        <div className="flex items-center gap-2.5">
-                          <TeamLogo
-                            name={t.name}
-                            shortCode={t.short_code}
-                            logoUrl={t.logo_url}
-                            primaryColor={t.primary_color}
-                            size="xs"
-                          />
-                          <span className="font-bold text-[#0F172A]">
-                            {t.name}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-2 py-3 text-center font-mono tabular-nums text-[#334155]">
-                        {t.matches_played}
-                      </td>
-                      <td className="px-2 py-3 text-center font-mono tabular-nums text-[#059669]">
-                        {t.matches_won}
-                      </td>
-                      <td className="px-2 py-3 text-center font-mono tabular-nums text-[#DC2626]">
-                        {t.matches_lost}
-                      </td>
-                      <td
-                        className={`px-2 py-3 text-right font-mono tabular-nums ${
-                          t.net_run_rate >= 0
-                            ? "text-[#059669]"
-                            : "text-[#DC2626]"
-                        }`}
-                      >
-                        {t.net_run_rate >= 0 ? "+" : ""}
-                        {Number(t.net_run_rate).toFixed(3)}
-                      </td>
-                      <td className="px-2 py-3 text-center font-mono text-sm font-black text-[#1D4ED8] tabular-nums">
-                        {t.points}
-                      </td>
-                      <td className="py-3 pl-2 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          {(t.recent_form || []).slice(-5).map((f, i) => (
-                            <span
-                              key={i}
-                              className={`inline-flex h-5 w-5 items-center justify-center rounded text-[10px] font-black ${
-                                f === "W"
-                                  ? "bg-[#059669]/10 text-[#059669]"
-                                  : f === "L"
-                                    ? "bg-[#DC2626]/10 text-[#DC2626]"
-                                    : "bg-[#EEF2F7] text-[#334155]"
-                              }`}
+                  {snapshot.teams.map((t, index) => {
+                    const isExpanded = expandedTeamIds.includes(t.id);
+                    const isQualifiedZone = index < 4;
+                    const teamPlayers = playersByTeamId.get(t.id) ?? [];
+                    const teamMatches = matchesByTeamId.get(t.id) ?? [];
+                    const captain =
+                      teamPlayers.find((p) => p.is_captain) ?? null;
+                    const battersCount = teamPlayers.filter(
+                      (p) => p.role === "BATTER"
+                    ).length;
+                    const wkCount = teamPlayers.filter(
+                      (p) => p.role === "WICKET_KEEPER"
+                    ).length;
+                    const arCount = teamPlayers.filter(
+                      (p) => p.role === "ALL_ROUNDER"
+                    ).length;
+                    const bowlersCount = teamPlayers.filter(
+                      (p) => p.role === "BOWLER"
+                    ).length;
+                    const purseSpent = Math.max(
+                      0,
+                      t.purse_limit - t.purse_remaining
+                    );
+                    const winPct =
+                      t.matches_played > 0
+                        ? Math.round((t.matches_won / t.matches_played) * 100)
+                        : 0;
+
+                    return (
+                      <Fragment key={t.id}>
+                        <tr
+                          onClick={() => toggleExpandedTeam(t.id)}
+                          className={`cursor-pointer transition hover:bg-[#EEF2F7] ${
+                            isExpanded ? "bg-[#EEF2F7]/70" : ""
+                          }`}
+                        >
+                          <td className="py-3 pr-2 font-mono font-bold text-[#64748B] tabular-nums">
+                            <div className="flex items-center gap-1.5">
+                              <span>{index + 1}</span>
+                              {isQualifiedZone && (
+                                <span
+                                  title="Top 4 Qualification Zone"
+                                  className="inline-flex h-4 w-4 items-center justify-center rounded bg-[#059669]/15 text-[9px] font-black text-[#059669]"
+                                >
+                                  Q
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 pr-3">
+                            <div className="flex items-start gap-2.5">
+                              <TeamLogo
+                                name={t.name}
+                                shortCode={t.short_code}
+                                logoUrl={t.logo_url}
+                                primaryColor={t.primary_color}
+                                size="xs"
+                              />
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-bold text-[#0F172A]">
+                                    {t.name}
+                                  </span>
+                                  <span className="rounded border border-[#E2E8F0] bg-[#F4F6FA] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#334155]">
+                                    {t.short_code}
+                                  </span>
+                                  <span
+                                    className="inline-block h-2.5 w-2.5 rounded-full border border-[#E2E8F0]"
+                                    style={{ backgroundColor: t.primary_color }}
+                                    title={`Primary jersey color ${t.primary_color}`}
+                                  />
+                                </div>
+                                <p className="mt-0.5 text-[11px] text-[#64748B]">
+                                  {t.principal_name
+                                    ? `Principal: ${t.principal_name}`
+                                    : "Franchise"}
+                                  {captain ? ` · C: ${captain.name}` : ""}
+                                  {" · "}
+                                  <span className="font-mono tabular-nums">
+                                    {teamPlayers.length}/{t.max_squad_size}
+                                  </span>{" "}
+                                  Squad ·{" "}
+                                  <span className="font-mono font-semibold text-[#059669] tabular-nums">
+                                    {formatCurrencyINR(t.purse_remaining)}
+                                  </span>{" "}
+                                  left
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-2 py-3 text-center font-mono tabular-nums text-[#334155]">
+                            {t.matches_played}
+                          </td>
+                          <td className="px-2 py-3 text-center font-mono tabular-nums text-[#059669]">
+                            {t.matches_won}
+                          </td>
+                          <td className="px-2 py-3 text-center font-mono tabular-nums text-[#DC2626]">
+                            {t.matches_lost}
+                          </td>
+                          <td className="px-2 py-3 text-center font-mono tabular-nums text-[#64748B]">
+                            {t.matches_tied}
+                          </td>
+                          <td
+                            className={`px-2 py-3 text-right font-mono tabular-nums ${
+                              t.net_run_rate >= 0
+                                ? "text-[#059669]"
+                                : "text-[#DC2626]"
+                            }`}
+                          >
+                            {t.net_run_rate >= 0 ? "+" : ""}
+                            {Number(t.net_run_rate).toFixed(3)}
+                          </td>
+                          <td className="px-2 py-3 text-center font-mono text-sm font-black text-[#1D4ED8] tabular-nums">
+                            {t.points}
+                          </td>
+                          <td className="px-2 py-3 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              {(t.recent_form || []).length === 0 ? (
+                                <span className="text-[10px] text-[#64748B]">-</span>
+                              ) : (
+                                (t.recent_form || []).slice(-5).map((f, i) => (
+                                  <span
+                                    key={i}
+                                    className={`inline-flex h-5 w-5 items-center justify-center rounded text-[10px] font-black ${
+                                      f === "W"
+                                        ? "bg-[#059669]/10 text-[#059669]"
+                                        : f === "L"
+                                          ? "bg-[#DC2626]/10 text-[#DC2626]"
+                                          : "bg-[#EEF2F7] text-[#334155]"
+                                    }`}
+                                  >
+                                    {f}
+                                  </span>
+                                ))
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-2 pl-2 text-right">
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              aria-label={
+                                isExpanded
+                                  ? `Hide full team info for ${t.name}`
+                                  : `Show full team info for ${t.name}`
+                              }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleExpandedTeam(t.id);
+                              }}
+                              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] text-[#1D4ED8] transition hover:border-[#1D4ED8] hover:bg-[#1D4ED8]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
                             >
-                              {f}
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                              {isExpanded ? (
+                                <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                              ) : (
+                                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                              )}
+                            </button>
+                          </td>
+                        </tr>
+
+                        <AnimatePresence initial={false}>
+                          {isExpanded && (
+                            <tr>
+                              <td colSpan={10} className="bg-[#F4F6FA] p-0">
+                                <motion.div
+                                  initial={
+                                    prefersReducedMotion
+                                      ? { opacity: 0 }
+                                      : { opacity: 0, y: -6 }
+                                  }
+                                  animate={{ opacity: 1, y: 0 }}
+                                  exit={
+                                    prefersReducedMotion
+                                      ? { opacity: 0 }
+                                      : { opacity: 0, y: -6 }
+                                  }
+                                  transition={{ duration: 0.18 }}
+                                  className="space-y-4 border-t border-[#E2E8F0] p-4"
+                                >
+                                  {/* Franchise Banner */}
+                                  <div
+                                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3.5"
+                                    style={{
+                                      borderLeftWidth: "4px",
+                                      borderLeftColor: t.primary_color || "#1D4ED8",
+                                    }}
+                                  >
+                                    <div className="flex items-center gap-3">
+                                      <TeamLogo
+                                        name={t.name}
+                                        shortCode={t.short_code}
+                                        logoUrl={t.logo_url}
+                                        primaryColor={t.primary_color}
+                                        size="md"
+                                      />
+                                      <div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <h3 className="font-display text-sm font-bold text-[#0F172A]">
+                                            {t.name}
+                                          </h3>
+                                          <span className="rounded bg-[#EEF2F7] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#334155]">
+                                            {t.short_code}
+                                          </span>
+                                          <span
+                                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                              isQualifiedZone
+                                                ? "bg-[#059669]/10 text-[#059669]"
+                                                : "bg-[#EEF2F7] text-[#64748B]"
+                                            }`}
+                                          >
+                                            {isQualifiedZone
+                                              ? `Rank #${index + 1} · Top 4 Qualification Zone`
+                                              : `Rank #${index + 1} · Chasing Top 4`}
+                                          </span>
+                                        </div>
+                                        {t.motto && (
+                                          <p className="mt-0.5 text-xs italic text-[#64748B]">
+                                            &ldquo;{t.motto}&rdquo;
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-2 text-[11px] font-semibold text-[#64748B]">
+                                      <span className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#F4F6FA] px-2 py-1">
+                                        <span
+                                          className="h-3 w-3 rounded-full border border-[#E2E8F0]"
+                                          style={{ backgroundColor: t.primary_color }}
+                                        />
+                                        <span className="font-mono">{t.primary_color}</span>
+                                      </span>
+                                      <span className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#F4F6FA] px-2 py-1">
+                                        <span
+                                          className="h-3 w-3 rounded-full border border-[#E2E8F0]"
+                                          style={{ backgroundColor: t.secondary_color }}
+                                        />
+                                        <span className="font-mono">{t.secondary_color}</span>
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  {/* Complete Team Stats & Purse Grid */}
+                                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                                    <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3">
+                                      <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                                        <Shield className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                                        Leadership &amp; Staff
+                                      </p>
+                                      <p className="mt-1.5 text-xs font-bold text-[#0F172A]">
+                                        Principal: {t.principal_name || "Unassigned"}
+                                      </p>
+                                      <p className="mt-0.5 text-[11px] text-[#334155]">
+                                        Captain:{" "}
+                                        {captain
+                                          ? `${captain.name}${
+                                              captain.jersey_number !== null
+                                                ? ` (#${captain.jersey_number})`
+                                                : ""
+                                            }`
+                                          : "Not assigned"}
+                                      </p>
+                                      <div className="mt-1.5 space-y-0.5 text-[11px] text-[#64748B]">
+                                        {(t.coaching_staff || []).length > 0 ? (
+                                          t.coaching_staff.map((staff, si) => (
+                                            <p key={si}>
+                                              {staff.role}:{" "}
+                                              <span className="font-semibold text-[#334155]">
+                                                {staff.name}
+                                              </span>
+                                            </p>
+                                          ))
+                                        ) : (
+                                          <p>Coaching Staff: None listed</p>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3">
+                                      <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                                        <Trophy className="h-3.5 w-3.5 text-[#EA580C]" />
+                                        Match Telemetry
+                                      </p>
+                                      <p className="mt-1.5 font-mono text-xs font-bold text-[#0F172A] tabular-nums">
+                                        {t.matches_played}P · {t.matches_won}W ·{" "}
+                                        {t.matches_lost}L · {t.matches_tied}T ({winPct}% Win)
+                                      </p>
+                                      <p className="mt-1 font-mono text-[11px] text-[#334155] tabular-nums">
+                                        For: {t.runs_scored} ({formatOvers(t.overs_faced_balls)} ov)
+                                      </p>
+                                      <p className="mt-0.5 font-mono text-[11px] text-[#334155] tabular-nums">
+                                        Against: {t.runs_conceded} ({formatOvers(t.overs_bowled_balls)} ov)
+                                      </p>
+                                      <p className="mt-0.5 font-mono text-[11px] font-semibold text-[#1D4ED8] tabular-nums">
+                                        NRR: {t.net_run_rate >= 0 ? "+" : ""}
+                                        {Number(t.net_run_rate).toFixed(3)} · {t.points} pts
+                                      </p>
+                                    </div>
+
+                                    <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3">
+                                      <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                                        <Wallet className="h-3.5 w-3.5 text-[#059669]" />
+                                        Purse &amp; Squad Balance
+                                      </p>
+                                      <p className="mt-1.5 font-mono text-xs font-bold text-[#059669] tabular-nums">
+                                        Remaining: {formatCurrencyINR(t.purse_remaining)}
+                                      </p>
+                                      <p className="mt-0.5 font-mono text-[11px] text-[#334155] tabular-nums">
+                                        Spent: {formatCurrencyINR(purseSpent)} /{" "}
+                                        {formatCurrencyINR(t.purse_limit)}
+                                      </p>
+                                      <p className="mt-1 font-mono text-[11px] text-[#64748B] tabular-nums">
+                                        Squad: {teamPlayers.length}/{t.max_squad_size} ·{" "}
+                                        {battersCount} BAT · {wkCount} WK · {arCount} AR ·{" "}
+                                        {bowlersCount} BOWL
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  {/* Full Squad Roster */}
+                                  <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3.5">
+                                    <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2">
+                                      <p className="flex items-center gap-1.5 text-xs font-bold text-[#0F172A]">
+                                        <Users className="h-4 w-4 text-[#1D4ED8]" />
+                                        Squad Roster ({teamPlayers.length}/{t.max_squad_size})
+                                      </p>
+                                      <span className="text-[11px] text-[#64748B]">
+                                        Role · Style · Auction Price · Tournament Stats
+                                      </span>
+                                    </div>
+
+                                    {teamPlayers.length === 0 ? (
+                                      <p className="py-4 text-center text-xs text-[#64748B]">
+                                        No players acquired by this franchise yet.
+                                      </p>
+                                    ) : (
+                                      <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                        {teamPlayers.map((p) => {
+                                          const rec = snapshot.playerTournamentRecords?.[p.id];
+                                          const pRuns = rec ? rec.runs : p.runs_scored;
+                                          const pWkts = rec ? rec.wickets : p.wickets_taken;
+                                          const pMvp = rec ? rec.mvp_points : p.mvp_points;
+                                          const price = p.sold_price || p.auction_price || 0;
+                                          return (
+                                            <div
+                                              key={p.id}
+                                              className="flex items-center justify-between gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#F4F6FA] px-3 py-2"
+                                            >
+                                              <div className="flex min-w-0 items-center gap-2.5">
+                                                <PlayerAvatar
+                                                  name={p.name}
+                                                  photoUrl={p.photo_url}
+                                                  size="sm"
+                                                />
+                                                <div className="min-w-0">
+                                                  <div className="flex items-center gap-1.5">
+                                                    <span className="truncate text-xs font-bold text-[#0F172A]">
+                                                      {p.name}
+                                                    </span>
+                                                    {p.jersey_number !== null && (
+                                                      <span className="font-mono text-[10px] font-bold text-[#64748B]">
+                                                        #{p.jersey_number}
+                                                      </span>
+                                                    )}
+                                                    {p.is_captain && (
+                                                      <span className="rounded bg-[#EA580C] px-1 py-0.5 text-[9px] font-black text-white">
+                                                        C
+                                                      </span>
+                                                    )}
+                                                  </div>
+                                                  <p className="truncate text-[10px] text-[#64748B]">
+                                                    {p.role.replace("_", " ")} · {p.batting_style}
+                                                    {p.bowling_style && p.bowling_style !== "None"
+                                                      ? ` · ${p.bowling_style}`
+                                                      : ""}
+                                                  </p>
+                                                </div>
+                                              </div>
+                                              <div className="shrink-0 text-right font-mono tabular-nums">
+                                                <p className="text-[11px] font-bold text-[#0F172A]">
+                                                  {pRuns}R / {pWkts}W
+                                                </p>
+                                                <p className="text-[10px] text-[#059669]">
+                                                  {price > 0
+                                                    ? formatCurrencyINR(price)
+                                                    : `${pMvp} MVP`}
+                                                </p>
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* Team Fixtures & Results */}
+                                  <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3.5">
+                                    <p className="flex items-center gap-1.5 border-b border-[#E2E8F0] pb-2 text-xs font-bold text-[#0F172A]">
+                                      <UserCheck className="h-4 w-4 text-[#059669]" />
+                                      Fixtures &amp; Results ({teamMatches.length})
+                                    </p>
+                                    {teamMatches.length === 0 ? (
+                                      <p className="py-3 text-center text-xs text-[#64748B]">
+                                        No matches scheduled for this team yet.
+                                      </p>
+                                    ) : (
+                                      <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                        {teamMatches.map((m) => {
+                                          const oppId =
+                                            m.team_a_id === t.id
+                                              ? m.team_b_id
+                                              : m.team_a_id;
+                                          const opp = teamMap.get(oppId);
+                                          const won = m.winner_team_id === t.id;
+                                          return (
+                                            <div
+                                              key={m.id}
+                                              className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F4F6FA] px-3 py-2 text-[11px]"
+                                            >
+                                              <div className="min-w-0">
+                                                <p className="truncate font-bold text-[#0F172A]">
+                                                  vs {opp?.name || "Opponent"} ({opp?.short_code || "TBD"})
+                                                </p>
+                                                <p className="truncate text-[10px] text-[#64748B]">
+                                                  {m.venue} ·{" "}
+                                                  <span className="font-mono tabular-nums">
+                                                    {formatDateTimeIST(m.scheduled_at, { short: true })}
+                                                  </span>
+                                                </p>
+                                                {m.result_summary && (
+                                                  <p className="mt-0.5 truncate text-[10px] font-semibold text-[#334155]">
+                                                    {m.result_summary}
+                                                  </p>
+                                                )}
+                                              </div>
+                                              <span
+                                                className={`shrink-0 rounded px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                                                  m.status === "LIVE" || m.status === "TOSS"
+                                                    ? "bg-[#EA580C]/15 text-[#EA580C]"
+                                                    : m.status === "COMPLETED"
+                                                      ? won
+                                                        ? "bg-[#059669]/15 text-[#059669]"
+                                                        : "bg-[#DC2626]/15 text-[#DC2626]"
+                                                      : "bg-[#1D4ED8]/10 text-[#1D4ED8]"
+                                                }`}
+                                              >
+                                                {m.status === "COMPLETED"
+                                                  ? m.winner_team_id
+                                                    ? won
+                                                      ? "WON"
+                                                      : "LOST"
+                                                    : "TIED"
+                                                  : m.status}
+                                              </span>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+                                </motion.div>
+                              </td>
+                            </tr>
+                          )}
+                        </AnimatePresence>
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

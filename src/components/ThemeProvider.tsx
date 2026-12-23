@@ -1,93 +1,76 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
-import { Moon, Sun } from "lucide-react";
+  ThemeProvider as NextThemesProvider,
+  useTheme as useNextTheme,
+  type ThemeProviderProps,
+} from "next-themes";
+import { Monitor, Moon, Sun } from "lucide-react";
 
-export type AppTheme = "light" | "dark";
-
-const THEME_PREF_KEY = "cricscore_ui_theme";
-
-interface ThemeContextValue {
-  theme: AppTheme;
-  toggleTheme: () => void;
-  setTheme: (next: AppTheme) => void;
-}
-
-const ThemeContext = createContext<ThemeContextValue>({
-  theme: "light",
-  toggleTheme: () => undefined,
-  setTheme: () => undefined,
-});
-
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<AppTheme>("light");
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(THEME_PREF_KEY);
-      if (saved === "dark" || saved === "light") {
-        setThemeState(saved);
-        document.documentElement.setAttribute("data-theme", saved);
-        return;
-      }
-    } catch {
-      // ignore storage errors
-    }
-    document.documentElement.setAttribute("data-theme", "light");
-  }, []);
-
-  const setTheme = useCallback((next: AppTheme) => {
-    setThemeState(next);
-    document.documentElement.setAttribute("data-theme", next);
-    try {
-      window.localStorage.setItem(THEME_PREF_KEY, next);
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  const toggleTheme = useCallback(() => {
-    setTheme(theme === "light" ? "dark" : "light");
-  }, [theme, setTheme]);
-
+export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
+    <NextThemesProvider
+      attribute="class"
+      defaultTheme="system"
+      enableSystem
+      disableTransitionOnChange
+      {...props}
+    >
       {children}
-    </ThemeContext.Provider>
+    </NextThemesProvider>
   );
 }
 
-export function useTheme(): ThemeContextValue {
-  return useContext(ThemeContext);
-}
+export { useNextTheme as useTheme };
 
 export function ThemeToggleButton({ className = "" }: { className?: string }) {
-  const { theme, toggleTheme } = useTheme();
-  const isDark = theme === "dark";
+  const { theme, resolvedTheme, setTheme } = useNextTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const currentMode = mounted ? theme || "system" : "system";
+  const isDark = mounted && resolvedTheme === "dark";
+
+  function cycleTheme() {
+    if (currentMode === "system") {
+      setTheme(isDark ? "light" : "dark");
+    } else if (currentMode === "dark") {
+      setTheme("light");
+    } else {
+      setTheme("system");
+    }
+  }
+
+  const label =
+    currentMode === "system"
+      ? `Theme: System (${isDark ? "Dark" : "Light"}). Click to switch.`
+      : currentMode === "dark"
+        ? "Theme: Floodlight Dark. Click for Daylight Light."
+        : "Theme: Daylight Light. Click for System default.";
 
   return (
     <button
       type="button"
-      onClick={toggleTheme}
-      aria-label={
-        isDark
-          ? "Switch to Daylight Stadium Light theme"
-          : "Switch to Floodlight Arena Dark theme"
-      }
-      title={isDark ? "Daylight Stadium (Light)" : "Floodlight Arena (Dark)"}
-      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A] transition hover:border-[#1D4ED8]/60 hover:bg-[#EEF2F7] ${className}`}
+      onClick={cycleTheme}
+      aria-label={label}
+      title={label}
+      className={`inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A] transition hover:border-[#1D4ED8]/60 hover:bg-[#EEF2F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 ${className}`}
     >
-      {isDark ? (
-        <Sun className="h-4 w-4 text-[#F97316]" />
+      {!mounted ? (
+        <Monitor className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
+      ) : currentMode === "system" ? (
+        <Monitor
+          className={`h-4 w-4 ${isDark ? "text-[#FB923C]" : "text-[#1D4ED8]"}`}
+          aria-hidden="true"
+        />
+      ) : isDark ? (
+        <Sun className="h-4 w-4 text-[#FB923C]" aria-hidden="true" />
       ) : (
-        <Moon className="h-4 w-4 text-[#1D4ED8]" />
+        <Moon className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
       )}
     </button>
   );

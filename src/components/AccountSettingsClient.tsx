@@ -5,16 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowUpRight,
   Check,
   Cookie,
   Copy,
-  Gavel,
-  Hash,
   Mail,
   ShieldCheck,
   Trash2,
   User,
-  UserPlus,
   X,
 } from "lucide-react";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -23,14 +21,7 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { apiFetch, OP_ACCOUNT_DELETE } from "@/lib/client-api";
 import { formatDateTimeIST } from "@/lib/date-ist";
-import { formatCurrencyINR } from "@/lib/scoring";
-import type {
-  AuctionPlayerStatus,
-  ContactTicketStatus,
-  PlayerRegistrationStatus,
-  PlayerRole,
-  SessionPayload,
-} from "@/types";
+import type { ContactTicketStatus, SessionPayload } from "@/types";
 
 type DeletionReason =
   | "privacy_concerns"
@@ -47,22 +38,8 @@ const DELETION_REASONS: Array<{ value: DeletionReason; label: string }> = [
   { value: "other", label: "Other" },
 ];
 
-export interface UserPlayerReferenceItem {
-  id: string;
-  referenceId: string;
-  name: string;
-  role: PlayerRole;
-  jerseyNumber: number | null;
-  registrationStatus: PlayerRegistrationStatus;
-  auctionStatus: AuctionPlayerStatus;
-  basePrice: number;
-  soldPrice: number;
-  teamName: string | null;
-  createdAt: string;
-}
-
 export interface UserTicketReferenceItem {
-  ticketCode: string;
+  ticketId: string;
   subject: string;
   category: string;
   status: ContactTicketStatus;
@@ -73,16 +50,12 @@ export interface UserTicketReferenceItem {
 interface AccountSettingsClientProps {
   session: SessionPayload;
   tournamentName: string;
-  accountReferenceId: string;
-  playerReferences: UserPlayerReferenceItem[];
   ticketReferences: UserTicketReferenceItem[];
 }
 
 export function AccountSettingsClient({
   session,
   tournamentName,
-  accountReferenceId,
-  playerReferences,
   ticketReferences,
 }: AccountSettingsClientProps) {
   const router = useRouter();
@@ -223,198 +196,105 @@ export function AccountSettingsClient({
           </div>
         </section>
 
-        {/* Reference IDs & Registration Status Panel */}
-        <section className="broadcast-card space-y-5 p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#1D4ED8]/30 bg-[#1D4ED8]/10 text-[#1D4ED8]">
-                <Hash className="h-5 w-5" />
-              </span>
-              <div>
-                <h2 className="font-display text-base font-bold text-[#0F172A]">
-                  My Reference IDs &amp; Tracking
-                </h2>
-                <p className="text-xs text-[#64748B]">
-                  Your permanent Account ID, Player Auction Registration Reference IDs, and Support Tickets.
-                </p>
-              </div>
+        {/* Support Tickets (above Delete User Data) */}
+        <section className="broadcast-card space-y-4 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3.5">
+            <div className="flex items-center gap-2.5">
+              <Mail className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+              <h2 className="font-display text-base font-bold text-[#0F172A]">
+                Support Tickets ({ticketReferences.length})
+              </h2>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Link href="/auction/live" className="broadcast-btn-secondary px-3 py-1.5 text-xs">
-                <Gavel className="h-3.5 w-3.5 text-[#EA580C]" />
-                <span>Live Auction Room</span>
-              </Link>
-              <Link href="/register-player" className="broadcast-btn-primary px-3 py-1.5 text-xs">
-                <UserPlus className="h-3.5 w-3.5" />
-                <span>Register for Auction</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* Account Reference ID */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1D4ED8]/30 bg-[#EEF2F7] px-4 py-3">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                Account Reference ID
-              </p>
-              <p className="mt-0.5 font-mono text-sm font-black tracking-wider text-[#1D4ED8]">
-                {accountReferenceId}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleCopyRef(accountReferenceId)}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition hover:border-[#1D4ED8]"
+            <Link
+              href="/contact"
+              className="broadcast-btn-secondary min-h-[44px] px-3 text-xs"
             >
-              {copiedRef === accountReferenceId ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-[#059669]" />
-                  <span className="text-[#059669]">Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                  <span>Copy ID</span>
-                </>
-              )}
-            </button>
+              <span>Contact Desk</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
 
-          {/* Player Registration Reference IDs */}
-          <div className="space-y-2.5">
-            <h3 className="text-xs font-black uppercase tracking-wider text-[#334155]">
-              Player Auction Registration Reference IDs ({playerReferences.length})
-            </h3>
-            {playerReferences.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#EEF2F7] p-5 text-center text-xs text-[#64748B]">
-                You have not submitted a Player Auction Registration yet.{" "}
-                <Link
-                  href="/register-player"
-                  className="font-semibold text-[#1D4ED8] hover:underline"
+          {ticketReferences.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#EEF2F7] p-4 text-center text-xs text-[#64748B]">
+              No saved support tickets yet.{" "}
+              <Link
+                href="/contact"
+                className="font-semibold text-[#1D4ED8] hover:underline"
+              >
+                Send a message
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {ticketReferences.map((tk) => (
+                <div
+                  key={tk.ticketId}
+                  className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-3.5 text-xs"
                 >
-                  Apply now to receive your REG Reference ID.
-                </Link>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {playerReferences.map((reg) => (
-                  <div
-                    key={reg.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-4"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <code className="rounded-md border border-[#1D4ED8]/35 bg-[#FFFFFF] px-2.5 py-0.5 font-mono text-xs font-black text-[#1D4ED8]">
-                          {reg.referenceId}
-                        </code>
-                        <span className="font-display text-sm font-bold text-[#0F172A]">
-                          {reg.name}
-                        </span>
-                        <span className="rounded border border-[#E2E8F0] bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-bold uppercase text-[#334155]">
-                          {reg.role.replace("_", " ")}
-                          {reg.jerseyNumber !== null ? ` · #${reg.jerseyNumber}` : ""}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#64748B]">
-                        Approval:{" "}
-                        <strong className="text-[#0F172A]">
-                          {reg.registrationStatus}
-                        </strong>{" "}
-                        · Auction:{" "}
-                        <strong
-                          className={
-                            reg.auctionStatus === "SOLD"
-                              ? "text-[#059669]"
-                              : reg.auctionStatus === "ON_BLOCK"
-                                ? "text-[#EA580C]"
-                                : "text-[#0F172A]"
-                          }
-                        >
-                          {reg.auctionStatus}
-                        </strong>
-                        {reg.teamName ? ` (${reg.teamName})` : ""}
-                        {reg.soldPrice > 0
-                          ? ` · Sold: ${formatCurrencyINR(reg.soldPrice)}`
-                          : reg.basePrice > 0
-                            ? ` · Base: ${formatCurrencyINR(reg.basePrice)}`
-                            : ""}
-                      </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <code className="rounded border border-[#1D4ED8]/35 bg-[#FFFFFF] px-2 py-0.5 font-mono font-bold text-[#1D4ED8]">
+                        {tk.ticketId}
+                      </code>
+                      <span className="truncate font-bold text-[#0F172A]">
+                        {tk.subject}
+                      </span>
+                      <span
+                        className={`rounded border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          tk.status === "RESOLVED"
+                            ? "border-[#059669]/40 bg-[#059669]/10 text-[#059669]"
+                            : tk.status === "IN_PROGRESS"
+                              ? "border-[#1D4ED8]/40 bg-[#1D4ED8]/10 text-[#1D4ED8]"
+                              : "border-[#EA580C]/40 bg-[#EA580C]/10 text-[#EA580C]"
+                        }`}
+                      >
+                        {tk.status === "IN_PROGRESS"
+                          ? "In Progress"
+                          : tk.status === "RESOLVED"
+                            ? "Resolved"
+                            : "Open"}
+                      </span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyRef(reg.referenceId)}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition hover:border-[#1D4ED8]"
-                    >
-                      {copiedRef === reg.referenceId ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-[#059669]" />
-                          <span className="text-[#059669]">Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                          <span>Copy Ref ID</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Support Ticket Reference IDs */}
-          {ticketReferences.length > 0 && (
-            <div className="space-y-2.5 border-t border-[#E2E8F0] pt-4">
-              <h3 className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[#334155]">
-                <Mail className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                Support Ticket Reference IDs ({ticketReferences.length})
-              </h3>
-              <div className="space-y-2">
-                {ticketReferences.map((tk) => (
-                  <div
-                    key={tk.ticketCode}
-                    className="rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] p-3.5 text-xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <code className="rounded border border-[#E2E8F0] bg-[#FFFFFF] px-2 py-0.5 font-mono font-bold text-[#1D4ED8]">
-                          {tk.ticketCode}
-                        </code>
-                        <span className="font-bold text-[#0F172A]">
-                          {tk.subject}
-                        </span>
-                        <span className="rounded border border-[#059669]/40 bg-[#059669]/10 px-2 py-0.5 text-[10px] font-bold uppercase text-[#059669]">
-                          {tk.status.replace("_", " ")}
-                        </span>
-                      </div>
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => void handleCopyRef(tk.ticketCode)}
-                        className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] hover:border-[#1D4ED8]"
+                        onClick={() => void handleCopyRef(tk.ticketId)}
+                        aria-label={`Copy Ticket ID ${tk.ticketId}`}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 text-xs font-semibold text-[#0F172A] transition hover:border-[#1D4ED8]"
                       >
-                        {copiedRef === tk.ticketCode ? (
-                          <Check className="h-3 w-3 text-[#059669]" />
+                        {copiedRef === tk.ticketId ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-[#059669]" />
+                            <span className="text-[#059669]">Copied</span>
+                          </>
                         ) : (
-                          <Copy className="h-3 w-3 text-[#1D4ED8]" />
+                          <>
+                            <Copy className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                            <span>Copy</span>
+                          </>
                         )}
-                        <span>{copiedRef === tk.ticketCode ? "Copied" : "Copy"}</span>
                       </button>
+                      <Link
+                        href={`/contact?ticket=${encodeURIComponent(tk.ticketId)}`}
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-[#1D4ED8]/35 bg-[#1D4ED8]/10 px-3 text-xs font-semibold text-[#1D4ED8] transition hover:bg-[#1D4ED8] hover:text-white"
+                      >
+                        <span>Track</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
                     </div>
-                    {tk.adminReply && (
-                      <p className="mt-2 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2 text-[#334155]">
-                        <strong className="text-[#0F172A]">Admin Reply:</strong>{" "}
-                        {tk.adminReply}
-                      </p>
-                    )}
-                    <p className="mt-1.5 font-mono text-[10px] text-[#64748B]">
-                      Updated {formatDateTimeIST(tk.updatedAt)}
-                    </p>
                   </div>
-                ))}
-              </div>
+                  {tk.adminReply && (
+                    <p className="mt-2 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2 text-[#334155]">
+                      <strong className="text-[#0F172A]">Reply:</strong>{" "}
+                      {tk.adminReply}
+                    </p>
+                  )}
+                  <p className="mt-1.5 font-mono text-[10px] text-[#64748B] tabular-nums">
+                    Updated {formatDateTimeIST(tk.updatedAt, { short: true })}
+                  </p>
+                </div>
+              ))}
             </div>
           )}
         </section>

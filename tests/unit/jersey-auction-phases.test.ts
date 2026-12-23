@@ -194,4 +194,48 @@ describe("Part D: Login-Gated Player Registration", () => {
     const res = await registerPlayerPost(req);
     expect(res.status).toBe(401);
   });
+
+  it("enforces one active auction registration per user and throws DuplicatePlayerRegistrationError with existing Reference ID", async () => {
+    const prevUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const prevPath = process.env.CRICSCORE_TEST_STORE_PATH;
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "";
+    process.env.CRICSCORE_TEST_STORE_PATH = `/tmp/cricscore-one-reg-${Date.now()}.json`;
+
+    try {
+      const store = await import("@/lib/store");
+      store.resetLocalStoreCacheForTests();
+
+      const first = await store.createPlayer({
+        name: "First Entry",
+        role: "BATTER",
+        registered_by_user_id: "user-unique-1",
+        registration_status: "PENDING",
+        auction_status: "POOL",
+        base_price: 0,
+      });
+
+      const found = await store.findActivePlayerRegistrationByUser("user-unique-1");
+      expect(found?.id).toBe(first.id);
+
+      await expect(
+        store.createPlayer({
+          name: "Duplicate Entry",
+          role: "BOWLER",
+          registered_by_user_id: "user-unique-1",
+          registration_status: "PENDING",
+          auction_status: "POOL",
+          base_price: 0,
+        })
+      ).rejects.toMatchObject({
+        code: "DUPLICATE_REGISTRATION",
+        referenceId: `REG-${first.id.slice(0, 8).toUpperCase()}`,
+      });
+    } finally {
+      process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl;
+      process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
+      process.env.CRICSCORE_TEST_STORE_PATH = prevPath;
+    }
+  });
 });

@@ -1,10 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { validateComplianceSubmission } from "@/lib/compliance";
+import { calculateExactAge, validateComplianceSubmission } from "@/lib/compliance";
 import { requireRole } from "@/lib/security/auth-guard";
 import { getClientIp } from "@/lib/security/rate-limit";
 import { validateHoneypot, verifyTurnstileToken } from "@/lib/security/turnstile";
-import { checkIpRateLimit, createPlayer, recordIpFailure } from "@/lib/store";
+import {
+  checkIpRateLimit,
+  createPlayer,
+  DuplicatePlayerRegistrationError,
+  findActivePlayerRegistrationByUser,
+  recordIpFailure,
+} from "@/lib/store";
+import type { PlayerRecord } from "@/types";
 
 const registerPlayerSchema = z.object({
   name: z.string().trim().min(2, "Full name must be at least 2 characters.").max(120),
@@ -17,7 +24,11 @@ const registerPlayerSchema = z.object({
   nationality: z.string().trim().max(64).optional(),
   batting_style: z.string().trim().min(2).max(64),
   bowling_style: z.string().trim().min(2).max(64),
-  stats_summary: z.string().trim().min(10, "Provide a brief career stats or bio summary (min 10 chars).").max(800),
+  stats_summary: z
+    .string()
+    .trim()
+    .min(10, "Provide a brief stats summary (min 10 characters).")
+    .max(800),
   photo_url: z.string().trim().max(1000).optional(),
   acceptedTerms: z.boolean().optional(),
   guardianConsent: z.boolean().optional(),
@@ -27,17 +38,20 @@ const registerPlayerSchema = z.object({
   company_fax: z.string().optional(),
 });
 
-function computeAgeFromDob(dob?: string | null): number | null {
-  if (!dob) return null;
-  const parsed = new Date(dob);
-  if (Number.isNaN(parsed.getTime())) return null;
-  const now = new Date();
-  let age = now.getFullYear() - parsed.getFullYear();
-  const monthDiff = now.getMonth() - parsed.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < parsed.getDate())) {
-    age -= 1;
-  }
-  return age >= 10 && age <= 75 ? age : null;
+function buildExistingRegistrationSummary(player: PlayerRecord) {
+  const registrationId = player.id.slice(0, 8).toUpperCase();
+  return {
+    registrationId,
+    referenceId: `REG-${registrationId}`,
+    name: player.name,
+    role: player.role,
+    photoUrl: player.photo_url || "",
+    registrationStatus: player.registration_status || "PENDING",
+    auctionStatus: player.auction_status,
+    basePrice: player.base_price,
+    soldPrice: player.sold_price || player.auction_price || 0,
+    contact: player.contact_email || player.contact_phone || "",
+  };
 }
 
 export async function POST(request: NextRequest) {
@@ -45,11 +59,23 @@ export async function POST(request: NextRequest) {
   if ("error" in guard) return guard.error;
 
   try {
-    const body = await request.json();
+    // Enforce single active registration per authenticated user
+    const existing = await findActivePlayerRegistrationByUser(guard.session.sub);
+    if (existing) {
+      const summary = buildExistingRegistrationSummary(existing);
+      return NextResponse.json(
+        {
+          error: `You already have an active auction registration (${summary.referenceId}).`,
+          ...summary,
+          existingRegistration: summary,
+        },
+        { status: 409 }
+      );
+    }
 
+    const body = await request.json();
     const clientIp = getClientIp(request);
 
-    // Anti-bot honeypot check
     const hp = validateHoneypot({
       website: body?.website,
       company_fax: body?.company_fax,
@@ -65,7 +91,7 @@ export async function POST(request: NextRequest) {
     const ipLimit = await checkIpRateLimit(clientIp, "register-player");
     if (ipLimit.blocked) {
       return NextResponse.json(
-        { error: "Too many registration attempts. Please try again in 15 minutes." },
+        { error: "Too many registration attempts. Try again in 15 minutes." },
         { status: 429 }
       );
     }
@@ -79,7 +105,6 @@ export async function POST(request: NextRequest) {
     }
 
     const data = parsed.data;
-
     const compliance = validateComplianceSubmission({
       acceptedTerms: data.acceptedTerms,
       dateOfBirth: data.date_of_birth,
@@ -101,7 +126,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate photo_url is either empty, our local upload path, or an HTTPS URL
     const photoUrl = data.photo_url?.trim() || "";
     if (
       photoUrl &&
@@ -110,19 +134,19 @@ export async function POST(request: NextRequest) {
       !photoUrl.startsWith("/api/uploads/player-photo/") &&
       !photoUrl.startsWith("https://")
     ) {
-      return NextResponse.json(
-        { error: "Invalid player photo URL." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Invalid player photo URL." }, { status: 400 });
     }
 
-    const derivedAge =
-      typeof data.age === "number" ? data.age : computeAgeFromDob(data.date_of_birth);
+    const derivedAge = calculateExactAge(data.date_of_birth, data.age);
+    const boundedAge =
+      derivedAge !== null && derivedAge >= 10 && derivedAge <= 75
+        ? derivedAge
+        : null;
 
     const player = await createPlayer({
       name: data.name,
       photo_url: photoUrl,
-      age: derivedAge,
+      age: boundedAge,
       date_of_birth: data.date_of_birth || null,
       contact_phone: data.contact_phone,
       contact_email: data.contact_email,
@@ -141,18 +165,27 @@ export async function POST(request: NextRequest) {
       is_playing_xi: false,
     });
 
-    const shortCode = player.id.slice(0, 8).toUpperCase();
+    const summary = buildExistingRegistrationSummary(player);
     return NextResponse.json(
       {
         player,
-        registrationId: shortCode,
-        referenceId: `REG-${shortCode}`,
-        message:
-          "Registration submitted. Your Reference ID has also been saved to your User Panel (/account).",
+        ...summary,
+        existingRegistration: summary,
       },
       { status: 201 }
     );
   } catch (err) {
+    if (err instanceof DuplicatePlayerRegistrationError) {
+      const summary = buildExistingRegistrationSummary(err.existingPlayer);
+      return NextResponse.json(
+        {
+          error: err.message,
+          ...summary,
+          existingRegistration: summary,
+        },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       {
         error:

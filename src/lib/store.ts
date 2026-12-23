@@ -11,6 +11,7 @@ import type {
   JerseyNumberChangeRecord,
   MatchRecord,
   MatchStatus,
+  NotificationPreferenceRecord,
   PlayerRecord,
   PlayerRole,
   PlayerTournamentRecord,
@@ -18,6 +19,7 @@ import type {
   TeamRecord,
   TossDecision,
   TournamentConfig,
+  UserNotificationRecord,
   UserRecord,
   UserRole,
   WhatsAppAlertConfig,
@@ -40,6 +42,18 @@ import {
   validateTeamPurseForBid,
 } from "@/lib/auction";
 import { createInitialLocalState, type LocalDatabaseState } from "@/lib/local-seed";
+import {
+  buildAuctionLotLiveEvents,
+  buildAuctionOutcomeEvents,
+  buildMatchReminderEvent,
+  buildMatchScheduledEvent,
+  buildNotificationIdempotencyKey,
+  buildTossNotificationEvent,
+  createDefaultNotificationPreferences,
+  detectExcitingMomentEvents,
+  type NotificationDraftEvent,
+  shouldDeliverNotificationToUser,
+} from "@/lib/notifications";
 import { emitRealtimeEvent } from "@/lib/realtime-bus";
 import {
   calculateNetRunRate,
@@ -1268,6 +1282,49 @@ export async function getPlayerById(id: string): Promise<PlayerRecord | null> {
   return players.find((p) => p.id === id) ?? null;
 }
 
+export class DuplicatePlayerRegistrationError extends Error {
+  readonly code = "DUPLICATE_REGISTRATION";
+  readonly existingPlayer: PlayerRecord;
+  readonly registrationId: string;
+  readonly referenceId: string;
+
+  constructor(existingPlayer: PlayerRecord) {
+    const registrationId = existingPlayer.id.slice(0, 8).toUpperCase();
+    const referenceId = `REG-${registrationId}`;
+    super(`You already have an active auction registration (${referenceId}).`);
+    this.name = "DuplicatePlayerRegistrationError";
+    this.existingPlayer = existingPlayer;
+    this.registrationId = registrationId;
+    this.referenceId = referenceId;
+  }
+}
+
+export async function findActivePlayerRegistrationByUser(
+  userId: string
+): Promise<PlayerRecord | null> {
+  if (!userId) return null;
+  const sb = getSupabaseServerClient();
+  if (sb) {
+    const { data } = await sb
+      .from("players")
+      .select("*")
+      .eq("registered_by_user_id", userId)
+      .neq("registration_status", "REJECTED")
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    return (data as PlayerRecord) ?? null;
+  }
+  const state = await loadLocalState();
+  return (
+    state.players.find(
+      (p) =>
+        p.registered_by_user_id === userId &&
+        p.registration_status !== "REJECTED"
+    ) ?? null
+  );
+}
+
 export async function createPlayer(input: {
   name: string;
   photo_url?: string;
@@ -1294,6 +1351,15 @@ export async function createPlayer(input: {
   const registrationStatus = input.registration_status || "APPROVED";
   const auctionStatus =
     input.auction_status || (input.team_id ? "SOLD" : "POOL");
+
+  if (input.registered_by_user_id && registrationStatus !== "REJECTED") {
+    const existing = await findActivePlayerRegistrationByUser(
+      input.registered_by_user_id
+    );
+    if (existing) {
+      throw new DuplicatePlayerRegistrationError(existing);
+    }
+  }
 
   const sb = getSupabaseServerClient();
   if (sb) {
@@ -1325,7 +1391,21 @@ export async function createPlayer(input: {
       })
       .select("*")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (
+        input.registered_by_user_id &&
+        (error.code === "23505" ||
+          error.message.includes("uq_players_one_active_registration_per_user"))
+      ) {
+        const existing = await findActivePlayerRegistrationByUser(
+          input.registered_by_user_id
+        );
+        if (existing) {
+          throw new DuplicatePlayerRegistrationError(existing);
+        }
+      }
+      throw new Error(error.message);
+    }
     emitRealtimeEvent("players", "created", data.id);
     return data as PlayerRecord;
   }
@@ -1817,6 +1897,17 @@ export async function createMatch(input: {
     } catch {
       // Never block match creation if webhook fails
     }
+    try {
+      const [teamA, teamB] = await Promise.all([
+        getTeamById(created.team_a_id),
+        getTeamById(created.team_b_id),
+      ]);
+      await fanOutNotificationEvents([
+        buildMatchScheduledEvent(created, teamA, teamB),
+      ]);
+    } catch {
+      // Never block match creation on notification fan-out failure
+    }
     return created;
   }
 
@@ -1870,6 +1961,17 @@ export async function createMatch(input: {
     await maybeAutoSendMatchAlert(match.id, "NEXT_MATCH");
   } catch {
     // Never block match creation if webhook fails
+  }
+  try {
+    const [teamA, teamB] = await Promise.all([
+      getTeamById(match.team_a_id),
+      getTeamById(match.team_b_id),
+    ]);
+    await fanOutNotificationEvents([
+      buildMatchScheduledEvent(match, teamA, teamB),
+    ]);
+  } catch {
+    // Never block match creation on notification fan-out failure
   }
   return match;
 }
@@ -2098,6 +2200,22 @@ export async function recordTossAndTransition(input: {
   } catch {
     // Never block toss recording if webhook fails
   }
+  try {
+    const teams = await listTeams();
+    const teamMap = new Map(teams.map((t) => [t.id, t]));
+    await fanOutNotificationEvents([
+      buildTossNotificationEvent(
+        updated,
+        teamMap.get(updated.team_a_id),
+        teamMap.get(updated.team_b_id),
+        updated.toss_winner_team_id
+          ? teamMap.get(updated.toss_winner_team_id)
+          : null
+      ),
+    ]);
+  } catch {
+    // Never block toss recording on notification fan-out failure
+  }
   return updated;
 }
 
@@ -2319,6 +2437,29 @@ export async function recordBallDelivery(input: {
 
   const updatedMatch = await updateMatch(match.id, patch);
   emitRealtimeEvent("balls", "created", match.id);
+  if (updatedMatch) {
+    try {
+      const [allTeams, allPlayers] = await Promise.all([
+        listTeams(),
+        listPlayers(),
+      ]);
+      const teamMap = new Map(allTeams.map((t) => [t.id, t]));
+      const playerMap = new Map(allPlayers.map((p) => [p.id, p]));
+      const momentEvents = detectExcitingMomentEvents({
+        previousMatch: match,
+        updatedMatch,
+        ball: ballRecord,
+        allMatchBalls: [...existingBalls, ballRecord],
+        teamMap,
+        playerMap,
+      });
+      if (momentEvents.length > 0) {
+        await fanOutNotificationEvents(momentEvents);
+      }
+    } catch {
+      // Never block live scoring on notification fan-out failure
+    }
+  }
   return { match: updatedMatch!, ball: ballRecord };
 }
 
@@ -2391,6 +2532,14 @@ export async function undoLastBallDelivery(
   });
 
   emitRealtimeEvent("balls", "undo", match.id);
+  try {
+    await retractMatchNotifications(match.id, {
+      sequenceNumber: lastBall.sequence_number,
+      includeMatchWon: true,
+    });
+  } catch {
+    // Never block undo on notification retraction
+  }
   return { match: updatedMatch!, removedBall: lastBall };
 }
 
@@ -2446,6 +2595,11 @@ export async function reopenMatch(
 
   if (!updated) throw new Error("Failed to reopen match.");
   emitRealtimeEvent("matches", "reopened", match.id);
+  try {
+    await retractMatchNotifications(match.id, { includeMatchWon: true });
+  } catch {
+    // Never block reopen on notification retraction
+  }
   return updated;
 }
 
@@ -2831,6 +2985,32 @@ export async function completeMatchAndSyncRecords(input: {
   } catch {
     // Never block match completion if webhook fails
   }
+  try {
+    const teams = await listTeams();
+    const teamMap = new Map(teams.map((t) => [t.id, t]));
+    const teamA = teamMap.get(updated.team_a_id);
+    const teamB = teamMap.get(updated.team_b_id);
+    const matchTag = `${teamA?.short_code || "T1"} vs ${teamB?.short_code || "T2"}`;
+    await fanOutNotificationEvents([
+      {
+        category: "MOMENT",
+        event_type: "MATCH_WON",
+        title: `Match Result: ${matchTag}`,
+        body:
+          updated.result_summary ||
+          "Match completed! View the official scoreboard and updated standings.",
+        href: "/dashboard",
+        match_id: updated.id,
+        team_ids: [updated.team_a_id, updated.team_b_id],
+        idempotency_key: buildNotificationIdempotencyKey({
+          matchId: updated.id,
+          eventType: "MATCH_WON",
+        }),
+      },
+    ]);
+  } catch {
+    // Never block match completion on notification fan-out failure
+  }
   return updated;
 }
 
@@ -3204,6 +3384,16 @@ export async function putPlayerOnAuctionBlock(playerId: string): Promise<PlayerR
     active_auction_player_id: playerId,
   });
   emitRealtimeEvent("auction", "player_on_block", playerId);
+  if (updated) {
+    try {
+      const ownerUserIds = await resolvePlayerOwnerUserIds(updated);
+      await fanOutNotificationEvents(
+        buildAuctionLotLiveEvents(updated, ownerUserIds)
+      );
+    } catch {
+      // Never block auction staging on notification fan-out failure
+    }
+  }
   return updated!;
 }
 
@@ -3296,6 +3486,9 @@ export async function finalizeAuctionPlayer(
   playerId: string,
   outcome: "SOLD" | "UNSOLD"
 ): Promise<PlayerRecord> {
+  const [preTeams, prePlayers] = await Promise.all([listTeams(), listPlayers()]);
+  const phaseBefore = computeAuctionPhaseState(preTeams, prePlayers);
+
   const sb = getSupabaseServerClient();
   if (sb) {
     // Execute atomic ACID PostgreSQL RPC with FOR UPDATE row locks
@@ -3305,9 +3498,10 @@ export async function finalizeAuctionPlayer(
     });
     if (error) throw new Error(error.message);
 
-    const [updated, latestPlayers] = await Promise.all([
+    const [updated, latestPlayers, latestTeams] = await Promise.all([
       getPlayerById(playerId),
       listPlayers(),
+      listTeams(),
     ]);
     const approvedRemaining = latestPlayers.filter(
       (p) =>
@@ -3325,6 +3519,29 @@ export async function finalizeAuctionPlayer(
     emitRealtimeEvent("auction", outcome === "SOLD" ? "player_sold" : "player_unsold", playerId);
     emitRealtimeEvent("teams", "updated");
     emitRealtimeEvent("players", "updated", playerId);
+    if (updated) {
+      try {
+        const phaseAfter = computeAuctionPhaseState(latestTeams, latestPlayers);
+        const unlockedPhase2 =
+          !phaseBefore.allTeamsPhase1Complete && phaseAfter.allTeamsPhase1Complete;
+        const winningTeam = updated.team_id
+          ? latestTeams.find((t) => t.id === updated.team_id) || null
+          : null;
+        const ownerUserIds = await resolvePlayerOwnerUserIds(updated);
+        await fanOutNotificationEvents(
+          buildAuctionOutcomeEvents({
+            player: updated,
+            outcome,
+            winningTeam,
+            soldPrice: updated.sold_price,
+            ownerUserIds,
+            unlockedPhase2,
+          })
+        );
+      } catch {
+        // Never block auction finalization on notification fan-out failure
+      }
+    }
     return updated!;
   }
 
@@ -3369,6 +3586,21 @@ export async function finalizeAuctionPlayer(
     };
     await persistLocalState(state);
     emitRealtimeEvent("auction", "player_unsold", playerId);
+    try {
+      const ownerUserIds = await resolvePlayerOwnerUserIds(state.players[playerIdx]);
+      await fanOutNotificationEvents(
+        buildAuctionOutcomeEvents({
+          player: state.players[playerIdx],
+          outcome: "UNSOLD",
+          winningTeam: null,
+          soldPrice: 0,
+          ownerUserIds,
+          unlockedPhase2: false,
+        })
+      );
+    } catch {
+      // Never block auction finalization on notification fan-out failure
+    }
     return state.players[playerIdx];
   }
 
@@ -3435,6 +3667,24 @@ export async function finalizeAuctionPlayer(
   emitRealtimeEvent("auction", "player_sold", playerId);
   emitRealtimeEvent("teams", "updated", winningBid.team_id);
   emitRealtimeEvent("players", "updated", playerId);
+  try {
+    const phaseAfter = computeAuctionPhaseState(state.teams, state.players);
+    const unlockedPhase2 =
+      !phaseBefore.allTeamsPhase1Complete && phaseAfter.allTeamsPhase1Complete;
+    const ownerUserIds = await resolvePlayerOwnerUserIds(state.players[playerIdx]);
+    await fanOutNotificationEvents(
+      buildAuctionOutcomeEvents({
+        player: state.players[playerIdx],
+        outcome: "SOLD",
+        winningTeam: state.teams[teamIdx],
+        soldPrice: winningBid.bid_amount,
+        ownerUserIds,
+        unlockedPhase2,
+      })
+    );
+  } catch {
+    // Never block auction finalization on notification fan-out failure
+  }
   return state.players[playerIdx];
 }
 
@@ -3633,19 +3883,72 @@ export async function getPublicDashboardSnapshot(): Promise<DashboardSnapshot> {
 }
 
 // =============================================================================
-// CONTACT MESSAGES
+// SUPPORT TICKETS & CONTACT MESSAGES (support_tickets table + RLS)
 // =============================================================================
 
-function normalizeContactMessage(m: ContactMessageRecord): ContactMessageRecord {
+function normalizeSupportTicketRow(
+  row: Partial<ContactMessageRecord> & { ticket_id?: string }
+): ContactMessageRecord {
+  const code = (row.ticket_id || row.ticket_code || "").toUpperCase();
+  const created = row.created_at || new Date().toISOString();
   return {
-    ...m,
-    status: m.status || "OPEN",
-    admin_reply: m.admin_reply || "",
-    updated_at: m.updated_at || m.created_at,
+    id: row.id || crypto.randomUUID(),
+    ticket_code: code,
+    ticket_id: code,
+    user_id: row.user_id ?? null,
+    name: row.name || "",
+    email: row.email || "",
+    category: row.category || "GENERAL",
+    subject: row.subject || "",
+    message: row.message || "",
+    status: row.status || "OPEN",
+    admin_reply: row.admin_reply || "",
+    client_ip: row.client_ip ?? null,
+    created_at: created,
+    updated_at: row.updated_at || created,
   };
 }
 
+export async function saveUserTicketReference(
+  userId: string,
+  ticketId: string
+): Promise<void> {
+  const cleanUser = userId.trim();
+  const cleanCode = ticketId.trim().toUpperCase();
+  if (!cleanUser || !cleanCode) return;
+
+  const sb = getSupabaseServerClient();
+  if (sb) {
+    await sb
+      .from("user_saved_tickets")
+      .upsert(
+        {
+          user_id: cleanUser,
+          ticket_code: cleanCode,
+          saved_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,ticket_code" }
+      );
+    return;
+  }
+
+  const state = await loadLocalState();
+  state.user_saved_tickets ||= [];
+  const exists = state.user_saved_tickets.some(
+    (row) => row.user_id === cleanUser && row.ticket_code === cleanCode
+  );
+  if (!exists) {
+    state.user_saved_tickets.unshift({
+      user_id: cleanUser,
+      ticket_code: cleanCode,
+      saved_at: new Date().toISOString(),
+    });
+    await persistLocalState(state);
+  }
+}
+
 export async function createContactMessage(input: {
+  user_id?: string | null;
   name: string;
   email: string;
   category: string;
@@ -3654,12 +3957,47 @@ export async function createContactMessage(input: {
   client_ip: string | null;
 }): Promise<ContactMessageRecord> {
   const now = new Date().toISOString();
-  const ticketCode = `CRS-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-  const record: ContactMessageRecord = {
-    id: crypto.randomUUID(),
-    ticket_code: ticketCode,
+  const randomPart = crypto.randomBytes(3).toString("hex").toUpperCase();
+  const ticketId = `TKT-${randomPart}`;
+  const id = crypto.randomUUID();
+  const cleanEmail = input.email.trim().toLowerCase();
+
+  const sb = getSupabaseServerClient();
+  if (sb) {
+    const { data, error } = await sb
+      .from("support_tickets")
+      .insert({
+        id,
+        ticket_id: ticketId,
+        user_id: input.user_id ?? null,
+        name: input.name.trim(),
+        email: cleanEmail,
+        category: input.category.trim(),
+        subject: input.subject.trim(),
+        message: input.message.trim(),
+        status: "OPEN",
+        admin_reply: "",
+        client_ip: input.client_ip,
+        created_at: now,
+        updated_at: now,
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    if (input.user_id) {
+      await saveUserTicketReference(input.user_id, ticketId).catch(() => {});
+    }
+    emitRealtimeEvent("contact", "created", data.id);
+    return normalizeSupportTicketRow(data as ContactMessageRecord);
+  }
+
+  const record = normalizeSupportTicketRow({
+    id,
+    ticket_id: ticketId,
+    ticket_code: ticketId,
+    user_id: input.user_id ?? null,
     name: input.name.trim(),
-    email: input.email.trim().toLowerCase(),
+    email: cleanEmail,
     category: input.category.trim(),
     subject: input.subject.trim(),
     message: input.message.trim(),
@@ -3668,19 +4006,7 @@ export async function createContactMessage(input: {
     client_ip: input.client_ip,
     created_at: now,
     updated_at: now,
-  };
-
-  const sb = getSupabaseServerClient();
-  if (sb) {
-    const { data, error } = await sb
-      .from("contact_messages")
-      .insert(record)
-      .select("*")
-      .single();
-    if (error) throw new Error(error.message);
-    emitRealtimeEvent("contact", "created", data.id);
-    return normalizeContactMessage(data as ContactMessageRecord);
-  }
+  });
 
   const state = await loadLocalState();
   if (!Array.isArray(state.contact_messages)) {
@@ -3688,6 +4014,9 @@ export async function createContactMessage(input: {
   }
   state.contact_messages.push(record);
   await persistLocalState(state);
+  if (input.user_id) {
+    await saveUserTicketReference(input.user_id, ticketId).catch(() => {});
+  }
   emitRealtimeEvent("contact", "created", record.id);
   return record;
 }
@@ -3696,59 +4025,160 @@ export async function listContactMessages(): Promise<ContactMessageRecord[]> {
   const sb = getSupabaseServerClient();
   if (sb) {
     const { data } = await sb
-      .from("contact_messages")
+      .from("support_tickets")
       .select("*")
       .order("created_at", { ascending: false })
       .limit(200);
-    return ((data as ContactMessageRecord[]) ?? []).map(normalizeContactMessage);
+    return ((data as ContactMessageRecord[]) ?? []).map(normalizeSupportTicketRow);
   }
   const state = await loadLocalState();
   const list = Array.isArray(state.contact_messages)
     ? state.contact_messages
     : [];
   return [...list]
-    .map(normalizeContactMessage)
+    .map(normalizeSupportTicketRow)
     .sort(
       (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
 }
 
-export async function findContactMessageByTicket(
-  ticketCode: string,
-  email: string
-): Promise<Omit<ContactMessageRecord, "client_ip"> | null> {
-  const normalizedCode = ticketCode.trim().toUpperCase();
-  const normalizedEmail = email.trim().toLowerCase();
-
+export async function listUserSavedTickets(
+  userId: string
+): Promise<Array<Omit<ContactMessageRecord, "client_ip">>> {
   const sb = getSupabaseServerClient();
   if (sb) {
-    const { data } = await sb
-      .from("contact_messages")
-      .select("*")
-      .ilike("ticket_code", normalizedCode)
-      .ilike("email", normalizedEmail)
-      .maybeSingle();
-    if (!data) return null;
-    const norm = normalizeContactMessage(data as ContactMessageRecord);
-    const { client_ip: _ip, ...safe } = norm;
-    void _ip;
-    return safe;
+    const [ownRes, savedRes] = await Promise.all([
+      sb
+        .from("support_tickets")
+        .select(
+          "id, ticket_id, user_id, name, email, category, subject, message, status, admin_reply, created_at, updated_at"
+        )
+        .eq("user_id", userId)
+        .order("updated_at", { ascending: false })
+        .limit(25),
+      sb
+        .from("user_saved_tickets")
+        .select("ticket_code")
+        .eq("user_id", userId)
+        .order("saved_at", { ascending: false })
+        .limit(25),
+    ]);
+
+    const ownRows = ((ownRes.data as ContactMessageRecord[]) ?? []).map(
+      normalizeSupportTicketRow
+    );
+    const seen = new Set(ownRows.map((r) => r.ticket_code));
+    const extraCodes = ((savedRes.data as Array<{ ticket_code: string }>) ?? [])
+      .map((r) => r.ticket_code.toUpperCase())
+      .filter((code) => !seen.has(code));
+
+    let extraRows: ContactMessageRecord[] = [];
+    if (extraCodes.length > 0) {
+      const { data: extraData } = await sb
+        .from("support_tickets")
+        .select(
+          "id, ticket_id, user_id, name, email, category, subject, message, status, admin_reply, created_at, updated_at"
+        )
+        .in("ticket_id", extraCodes);
+      extraRows = ((extraData as ContactMessageRecord[]) ?? [])
+        .map(normalizeSupportTicketRow)
+        .filter((row) => !row.user_id || row.user_id === userId);
+    }
+
+    return [...ownRows, ...extraRows]
+      .sort(
+        (a, b) =>
+          new Date(b.updated_at || b.created_at).getTime() -
+          new Date(a.updated_at || a.created_at).getTime()
+      )
+      .slice(0, 25)
+      .map(({ client_ip: _ip, ...safe }) => {
+        void _ip;
+        return safe;
+      });
   }
 
   const state = await loadLocalState();
   const list = Array.isArray(state.contact_messages)
-    ? state.contact_messages
+    ? state.contact_messages.map(normalizeSupportTicketRow)
     : [];
-  const match = list.find(
-    (m) =>
-      m.ticket_code.toUpperCase() === normalizedCode &&
-      m.email.toLowerCase() === normalizedEmail
+  const savedSet = new Set(
+    (state.user_saved_tickets ?? [])
+      .filter((r) => r.user_id === userId)
+      .map((r) => r.ticket_code.toUpperCase())
   );
-  if (!match) return null;
-  const norm = normalizeContactMessage(match);
-  const { client_ip: _ip, ...safe } = norm;
+
+  return list
+    .filter(
+      (m) =>
+        m.user_id === userId ||
+        (!m.user_id && savedSet.has(m.ticket_code.toUpperCase()))
+    )
+    .sort(
+      (a, b) =>
+        new Date(b.updated_at || b.created_at).getTime() -
+        new Date(a.updated_at || a.created_at).getTime()
+    )
+    .slice(0, 25)
+    .map(({ client_ip: _ip, ...safe }) => {
+      void _ip;
+      return safe;
+    });
+}
+
+export async function findContactMessageByTicket(
+  ticketCode: string,
+  options: {
+    email?: string;
+    userId?: string | null;
+    isAdmin?: boolean;
+  } = {}
+): Promise<
+  | { ticket: Omit<ContactMessageRecord, "client_ip">; forbidden?: false }
+  | { ticket: null; forbidden: boolean }
+> {
+  const normalizedCode = ticketCode.trim().toUpperCase().replace(/^#/, "");
+  const normalizedEmail = (options.email || "").trim().toLowerCase();
+
+  let found: ContactMessageRecord | null = null;
+  const sb = getSupabaseServerClient();
+  if (sb) {
+    const { data } = await sb
+      .from("support_tickets")
+      .select("*")
+      .ilike("ticket_id", normalizedCode)
+      .maybeSingle();
+    if (data) {
+      found = normalizeSupportTicketRow(data as ContactMessageRecord);
+    }
+  } else {
+    const state = await loadLocalState();
+    const list = Array.isArray(state.contact_messages)
+      ? state.contact_messages.map(normalizeSupportTicketRow)
+      : [];
+    found =
+      list.find((m) => m.ticket_code.toUpperCase() === normalizedCode) ?? null;
+  }
+
+  if (!found) {
+    return { ticket: null, forbidden: false };
+  }
+
+  // Strict ownership check: signed-in ticket owners or admins only;
+  // guest tickets require matching email.
+  if (!options.isAdmin) {
+    if (found.user_id) {
+      if (!options.userId || found.user_id !== options.userId) {
+        return { ticket: null, forbidden: true };
+      }
+    } else if (!normalizedEmail || found.email.toLowerCase() !== normalizedEmail) {
+      return { ticket: null, forbidden: false };
+    }
+  }
+
+  const { client_ip: _ip, ...safe } = found;
   void _ip;
-  return safe;
+  return { ticket: safe, forbidden: false };
 }
 
 export async function updateContactMessage(
@@ -3762,7 +4192,7 @@ export async function updateContactMessage(
   const sb = getSupabaseServerClient();
   if (sb) {
     const { data, error } = await sb
-      .from("contact_messages")
+      .from("support_tickets")
       .update({
         ...(patch.status ? { status: patch.status } : {}),
         ...(patch.admin_reply !== undefined
@@ -3776,7 +4206,7 @@ export async function updateContactMessage(
     if (error) throw new Error(error.message);
     if (!data) return null;
     emitRealtimeEvent("contact", "updated", messageId);
-    return normalizeContactMessage(data as ContactMessageRecord);
+    return normalizeSupportTicketRow(data as ContactMessageRecord);
   }
 
   const state = await loadLocalState();
@@ -3786,7 +4216,7 @@ export async function updateContactMessage(
   const idx = list.findIndex((m) => m.id === messageId);
   if (idx === -1) return null;
 
-  const updated = normalizeContactMessage({
+  const updated = normalizeSupportTicketRow({
     ...list[idx],
     ...(patch.status ? { status: patch.status } : {}),
     ...(patch.admin_reply !== undefined
@@ -3804,7 +4234,7 @@ export async function deleteContactMessage(messageId: string): Promise<boolean> 
   const sb = getSupabaseServerClient();
   if (sb) {
     const { error } = await sb
-      .from("contact_messages")
+      .from("support_tickets")
       .delete()
       .eq("id", messageId);
     emitRealtimeEvent("contact", "deleted", messageId);
@@ -4138,6 +4568,524 @@ export async function sendTestWhatsAppAlert(): Promise<WhatsAppAlertLog> {
     status: "QUEUED_MANUAL",
     created_at: new Date().toISOString(),
   });
+}
+
+// =============================================================================
+// IN-APP NOTIFICATIONS & USER PREFERENCES (Deduplicated, RLS-Backed, Retractable)
+// =============================================================================
+
+async function resolvePlayerOwnerUserIds(player: PlayerRecord): Promise<string[]> {
+  const ids = new Set<string>();
+  if (player.registered_by_user_id) {
+    ids.add(player.registered_by_user_id);
+  }
+  const contactEmail = (player.contact_email || "").trim().toLowerCase();
+  if (contactEmail) {
+    const users = await listUsers();
+    for (const u of users) {
+      if (u.email && u.email.trim().toLowerCase() === contactEmail) {
+        ids.add(u.id);
+      }
+    }
+  }
+  return Array.from(ids);
+}
+
+export async function getNotificationPreferences(
+  userId: string
+): Promise<NotificationPreferenceRecord> {
+  const sb = getSupabaseServerClient();
+  if (sb) {
+    const { data } = await sb
+      .from("notification_preferences")
+      .select("*")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (data) {
+      return {
+        user_id: data.user_id,
+        schedule_enabled: Boolean(data.schedule_enabled),
+        moments_enabled: Boolean(data.moments_enabled),
+        auction_enabled: Boolean(data.auction_enabled),
+        followed_team_ids: Array.isArray(data.followed_team_ids)
+          ? (data.followed_team_ids as string[])
+          : [],
+        player_reference_alerts: Boolean(data.player_reference_alerts),
+        updated_at: String(data.updated_at || new Date().toISOString()),
+      };
+    }
+    return createDefaultNotificationPreferences(userId);
+  }
+
+  const state = await loadLocalState();
+  state.notification_preferences ||= {};
+  return (
+    state.notification_preferences[userId] ??
+    createDefaultNotificationPreferences(userId)
+  );
+}
+
+export async function upsertNotificationPreferences(
+  userId: string,
+  patch: Partial<Omit<NotificationPreferenceRecord, "user_id" | "updated_at">>
+): Promise<NotificationPreferenceRecord> {
+  const current = await getNotificationPreferences(userId);
+  const now = new Date().toISOString();
+  const next: NotificationPreferenceRecord = {
+    user_id: userId,
+    schedule_enabled:
+      patch.schedule_enabled !== undefined
+        ? Boolean(patch.schedule_enabled)
+        : current.schedule_enabled,
+    moments_enabled:
+      patch.moments_enabled !== undefined
+        ? Boolean(patch.moments_enabled)
+        : current.moments_enabled,
+    auction_enabled:
+      patch.auction_enabled !== undefined
+        ? Boolean(patch.auction_enabled)
+        : current.auction_enabled,
+    followed_team_ids: Array.isArray(patch.followed_team_ids)
+      ? Array.from(
+          new Set(
+            patch.followed_team_ids
+              .map((id) => String(id).trim())
+              .filter(Boolean)
+          )
+        )
+      : current.followed_team_ids,
+    player_reference_alerts:
+      patch.player_reference_alerts !== undefined
+        ? Boolean(patch.player_reference_alerts)
+        : current.player_reference_alerts,
+    updated_at: now,
+  };
+
+  const sb = getSupabaseServerClient();
+  if (sb) {
+    const { data, error } = await sb
+      .from("notification_preferences")
+      .upsert(next, { onConflict: "user_id" })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return data as NotificationPreferenceRecord;
+  }
+
+  const state = await loadLocalState();
+  state.notification_preferences ||= {};
+  state.notification_preferences[userId] = next;
+  await persistLocalState(state);
+  return next;
+}
+
+export async function listUserNotifications(
+  userId: string,
+  limit = 40
+): Promise<{ notifications: UserNotificationRecord[]; unreadCount: number }> {
+  const cappedLimit = Math.min(Math.max(1, limit), 100);
+  const sb = getSupabaseServerClient();
+  if (sb) {
+    const [listRes, unreadRes] = await Promise.all([
+      sb
+        .from("user_notifications")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("retracted", false)
+        .order("created_at", { ascending: false })
+        .limit(cappedLimit),
+      sb
+        .from("user_notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("retracted", false)
+        .eq("is_read", false),
+    ]);
+    const notifications = (listRes.data as UserNotificationRecord[]) ?? [];
+    const unreadCount = unreadRes.count ?? notifications.filter((n) => !n.is_read).length;
+    return { notifications, unreadCount };
+  }
+
+  const state = await loadLocalState();
+  state.user_notifications ||= [];
+  const own = state.user_notifications
+    .filter((n) => n.user_id === userId && !n.retracted)
+    .sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  const unreadCount = own.filter((n) => !n.is_read).length;
+  return {
+    notifications: own.slice(0, cappedLimit),
+    unreadCount,
+  };
+}
+
+export async function markUserNotificationsRead(
+  userId: string,
+  options: { ids?: string[]; markAll?: boolean }
+): Promise<{ updated: number }> {
+  const now = new Date().toISOString();
+  const sb = getSupabaseServerClient();
+  if (sb) {
+    if (options.markAll) {
+      const { data, error } = await sb
+        .from("user_notifications")
+        .update({ is_read: true, read_at: now })
+        .eq("user_id", userId)
+        .eq("retracted", false)
+        .eq("is_read", false)
+        .select("id");
+      if (error) throw new Error(error.message);
+      return { updated: data?.length ?? 0 };
+    }
+    const ids = (options.ids ?? []).filter(Boolean);
+    if (ids.length === 0) return { updated: 0 };
+    const { data, error } = await sb
+      .from("user_notifications")
+      .update({ is_read: true, read_at: now })
+      .eq("user_id", userId)
+      .in("id", ids)
+      .eq("is_read", false)
+      .select("id");
+    if (error) throw new Error(error.message);
+    return { updated: data?.length ?? 0 };
+  }
+
+  const state = await loadLocalState();
+  state.user_notifications ||= [];
+  const idSet = new Set(options.ids ?? []);
+  let updated = 0;
+  state.user_notifications = state.user_notifications.map((n) => {
+    if (n.user_id !== userId || n.retracted || n.is_read) return n;
+    if (options.markAll || idSet.has(n.id)) {
+      updated += 1;
+      return { ...n, is_read: true, read_at: now };
+    }
+    return n;
+  });
+  if (updated > 0) {
+    await persistLocalState(state);
+  }
+  return { updated };
+}
+
+export async function fanOutNotificationEvents(
+  events: NotificationDraftEvent[]
+): Promise<number> {
+  if (!events || events.length === 0) return 0;
+
+  const [users, players] = await Promise.all([listUsers(), listPlayers()]);
+  if (users.length === 0) return 0;
+
+  const sb = getSupabaseServerClient();
+  const prefMap = new Map<string, NotificationPreferenceRecord>();
+
+  if (sb) {
+    const { data } = await sb.from("notification_preferences").select("*");
+    for (const row of (data as NotificationPreferenceRecord[]) ?? []) {
+      prefMap.set(row.user_id, row);
+    }
+  } else {
+    const state = await loadLocalState();
+    state.notification_preferences ||= {};
+    for (const row of Object.values(state.notification_preferences)) {
+      prefMap.set(row.user_id, row);
+    }
+  }
+
+  // Map userId -> Set of owned player IDs (by registered_by_user_id or contact_email)
+  const emailToUserIds = new Map<string, string[]>();
+  for (const u of users) {
+    const em = (u.email || "").trim().toLowerCase();
+    if (!em) continue;
+    const list = emailToUserIds.get(em) ?? [];
+    list.push(u.id);
+    emailToUserIds.set(em, list);
+  }
+
+  const ownedPlayersByUser = new Map<string, Set<string>>();
+  for (const p of players) {
+    if (p.registered_by_user_id) {
+      const s = ownedPlayersByUser.get(p.registered_by_user_id) ?? new Set();
+      s.add(p.id);
+      ownedPlayersByUser.set(p.registered_by_user_id, s);
+    }
+    const em = (p.contact_email || "").trim().toLowerCase();
+    if (em && emailToUserIds.has(em)) {
+      for (const uid of emailToUserIds.get(em)!) {
+        const s = ownedPlayersByUser.get(uid) ?? new Set();
+        s.add(p.id);
+        ownedPlayersByUser.set(uid, s);
+      }
+    }
+  }
+
+  const now = new Date().toISOString();
+  const rowsToInsert: UserNotificationRecord[] = [];
+
+  for (const user of users) {
+    const pref =
+      prefMap.get(user.id) ?? createDefaultNotificationPreferences(user.id);
+    const ownedSet = ownedPlayersByUser.get(user.id);
+
+    for (const ev of events) {
+      if (
+        !shouldDeliverNotificationToUser({
+          pref,
+          event: ev,
+          userId: user.id,
+          ownedPlayerIds: ownedSet,
+        })
+      ) {
+        continue;
+      }
+
+      rowsToInsert.push({
+        id: crypto.randomUUID(),
+        user_id: user.id,
+        category: ev.category,
+        event_type: ev.event_type,
+        title: ev.title,
+        body: ev.body,
+        href: ev.href,
+        match_id: ev.match_id ?? null,
+        team_ids: ev.team_ids ?? [],
+        player_id: ev.player_id ?? null,
+        reference_id: ev.reference_id ?? null,
+        idempotency_key: ev.idempotency_key,
+        is_read: false,
+        read_at: null,
+        retracted: false,
+        created_at: now,
+      });
+    }
+  }
+
+  if (rowsToInsert.length === 0) return 0;
+
+  if (sb) {
+    const { data, error } = await sb
+      .from("user_notifications")
+      .upsert(rowsToInsert, {
+        onConflict: "user_id,idempotency_key",
+        ignoreDuplicates: true,
+      })
+      .select("id");
+    if (error) {
+      // Fallback: swallow duplicate-key races silently
+      return 0;
+    }
+    const inserted = data?.length ?? 0;
+    if (inserted > 0) {
+      emitRealtimeEvent("notifications", "created");
+    }
+    return inserted;
+  }
+
+  const state = await loadLocalState();
+  state.user_notifications ||= [];
+  const existingKeys = new Set(
+    state.user_notifications.map((n) => `${n.user_id}::${n.idempotency_key}`)
+  );
+  let inserted = 0;
+  for (const row of rowsToInsert) {
+    const composite = `${row.user_id}::${row.idempotency_key}`;
+    if (existingKeys.has(composite)) continue;
+    existingKeys.add(composite);
+    state.user_notifications.unshift(row);
+    inserted += 1;
+  }
+  if (state.user_notifications.length > 2000) {
+    state.user_notifications = state.user_notifications.slice(0, 2000);
+  }
+  if (inserted > 0) {
+    await persistLocalState(state);
+    emitRealtimeEvent("notifications", "created");
+  }
+  return inserted;
+}
+
+export async function ensureUpcomingMatchRemindersForUser(
+  userId: string
+): Promise<void> {
+  const pref = await getNotificationPreferences(userId);
+  if (!pref.schedule_enabled) return;
+
+  const [matches, teams] = await Promise.all([listMatches(), listTeams()]);
+  const nowMs = Date.now();
+  const windowMs = 60 * 60 * 1000; // 60 minutes before match start
+  const teamMap = new Map(teams.map((t) => [t.id, t]));
+
+  const upcomingSoon = matches.filter((m) => {
+    if (m.status !== "UPCOMING") return false;
+    const schedMs = new Date(m.scheduled_at).getTime();
+    return Number.isFinite(schedMs) && schedMs >= nowMs - 5 * 60 * 1000 && schedMs <= nowMs + windowMs;
+  });
+
+  if (upcomingSoon.length === 0) return;
+
+  const reminderEvents = upcomingSoon.map((m) =>
+    buildMatchReminderEvent(m, teamMap.get(m.team_a_id), teamMap.get(m.team_b_id))
+  );
+  await fanOutNotificationEvents(reminderEvents);
+}
+
+export async function retractMatchNotifications(
+  matchId: string,
+  options: { sequenceNumber?: number; includeMatchWon?: boolean }
+): Promise<number> {
+  const sb = getSupabaseServerClient();
+  const seqPrefix =
+    options.sequenceNumber !== undefined
+      ? `${matchId}:${options.sequenceNumber}:`
+      : null;
+  const wonKey = options.includeMatchWon
+    ? buildNotificationIdempotencyKey({ matchId, eventType: "MATCH_WON" })
+    : null;
+
+  if (!seqPrefix && !wonKey) return 0;
+
+  if (sb) {
+    let retractedCount = 0;
+    if (seqPrefix) {
+      const { data } = await sb
+        .from("user_notifications")
+        .delete()
+        .eq("match_id", matchId)
+        .like("idempotency_key", `${seqPrefix}%`)
+        .select("id");
+      retractedCount += data?.length ?? 0;
+    }
+    if (wonKey) {
+      const { data } = await sb
+        .from("user_notifications")
+        .delete()
+        .eq("match_id", matchId)
+        .eq("idempotency_key", wonKey)
+        .select("id");
+      retractedCount += data?.length ?? 0;
+    }
+    if (retractedCount > 0) {
+      emitRealtimeEvent("notifications", "retracted", matchId);
+    }
+    return retractedCount;
+  }
+
+  const state = await loadLocalState();
+  state.user_notifications ||= [];
+  const beforeCount = state.user_notifications.length;
+  state.user_notifications = state.user_notifications.filter((n) => {
+    if (n.match_id !== matchId) return true;
+    const matchesSeq = Boolean(seqPrefix && n.idempotency_key.startsWith(seqPrefix));
+    const matchesWon = Boolean(wonKey && n.idempotency_key === wonKey);
+    return !(matchesSeq || matchesWon);
+  });
+  const retractedCount = beforeCount - state.user_notifications.length;
+  if (retractedCount > 0) {
+    await persistLocalState(state);
+    emitRealtimeEvent("notifications", "retracted", matchId);
+  }
+  return retractedCount;
+}
+
+export interface PublicAuctionViewerRegistration {
+  id: string;
+  reference_id: string;
+  name: string;
+  photo_url: string;
+  role: PlayerRole;
+  jersey_number: number | null;
+  registration_status: NonNullable<PlayerRecord["registration_status"]>;
+  auction_status: PlayerRecord["auction_status"];
+  base_price: number;
+  sold_price: number;
+  team: {
+    id: string;
+    name: string;
+    short_code: string;
+    logo_url?: string;
+    primary_color: string;
+  } | null;
+}
+
+export async function getPublicAuctionViewerPayload(
+  session: { sub: string; email?: string } | null
+): Promise<{
+  snapshot: AuctionConsoleSnapshot;
+  myRegistrations: PublicAuctionViewerRegistration[];
+}> {
+  const [snapshot, allPlayers, allTeams] = await Promise.all([
+    getAuctionConsoleSnapshot(),
+    listPlayers(),
+    listTeams(),
+  ]);
+
+  const teamMap = new Map(allTeams.map((t) => [t.id, t]));
+  const stripPlayerPii = (p: PlayerRecord): PlayerRecord => ({
+    ...p,
+    contact_phone: undefined,
+    contact_email: undefined,
+    date_of_birth: undefined,
+    registered_by_user_id: undefined,
+  });
+
+  const safeSnapshot: AuctionConsoleSnapshot = {
+    ...snapshot,
+    teams: snapshot.teams.map((t) => ({
+      ...t,
+      principal_email: "",
+      principal_phone: "",
+    })),
+    players: snapshot.players.map(stripPlayerPii),
+    activePlayer: snapshot.activePlayer
+      ? stripPlayerPii(snapshot.activePlayer)
+      : null,
+    activeBids: snapshot.activeBids.map((b) => ({
+      ...b,
+      placed_by_user_id: null,
+    })),
+    highestActiveBid: snapshot.highestActiveBid
+      ? { ...snapshot.highestActiveBid, placed_by_user_id: null }
+      : null,
+  };
+
+  const normalizedEmail = session?.email?.trim().toLowerCase() || "";
+  const myRegistrations: PublicAuctionViewerRegistration[] = session
+    ? allPlayers
+        .filter(
+          (p) =>
+            p.registered_by_user_id === session.sub ||
+            (Boolean(normalizedEmail) &&
+              p.contact_email?.trim().toLowerCase() === normalizedEmail)
+        )
+        .map((p) => {
+          const team = p.team_id ? teamMap.get(p.team_id) || null : null;
+          return {
+            id: p.id,
+            reference_id: `REG-${p.id.slice(0, 8).toUpperCase()}`,
+            name: p.name,
+            photo_url: p.photo_url || "",
+            role: p.role,
+            jersey_number: p.jersey_number,
+            registration_status: p.registration_status || "APPROVED",
+            auction_status: p.auction_status,
+            base_price: p.base_price,
+            sold_price: p.sold_price || p.auction_price || 0,
+            team: team
+              ? {
+                  id: team.id,
+                  name: team.name,
+                  short_code: team.short_code,
+                  logo_url: team.logo_url,
+                  primary_color: team.primary_color,
+                }
+              : null,
+          };
+        })
+    : [];
+
+  return { snapshot: safeSnapshot, myRegistrations };
 }
 
 export { formatOvers };

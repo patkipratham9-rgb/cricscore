@@ -6,12 +6,14 @@ import type {
   ContactMessageRecord,
   JerseyNumberChangeRecord,
   MatchRecord,
+  NotificationPreferenceRecord,
   PlayerMatchStatRecord,
   PlayerRecord,
   PlayerTournamentRecord,
   RateLimitRecord,
   TeamRecord,
   TournamentConfig,
+  UserNotificationRecord,
   UserRecord,
   WhatsAppAlertConfig,
   WhatsAppAlertLog,
@@ -29,7 +31,14 @@ export interface LocalDatabaseState {
   player_tournament_records?: Record<string, PlayerTournamentRecord>;
   auction_bids: AuctionBidRecord[];
   jersey_number_changes?: JerseyNumberChangeRecord[];
+  notification_preferences?: Record<string, NotificationPreferenceRecord>;
+  user_notifications?: UserNotificationRecord[];
   contact_messages: ContactMessageRecord[];
+  user_saved_tickets?: Array<{
+    user_id: string;
+    ticket_code: string;
+    saved_at: string;
+  }>;
   rate_limits: Record<string, RateLimitRecord>;
   whatsapp_config?: WhatsAppAlertConfig;
   whatsapp_alert_logs?: WhatsAppAlertLog[];

@@ -20,7 +20,7 @@ html[data-theme="light"] {
   --cs-card-shadow: 0 2px 12px rgba(15, 23, 42, 0.06);
 }
 
-html[data-theme="dark"] {
+:is(html.dark, html[data-theme="dark"]) {
   color-scheme: dark;
   --cs-bg: #090D16;
   --cs-surface: #111827;
@@ -45,8 +45,8 @@ html[data-theme="dark"] {
     overflow-x: clip;
     max-width: 100%;
   }
-  html[data-theme="dark"],
-  html[data-theme="dark"] body {
+  :is(html.dark, html[data-theme="dark"]),
+  :is(html.dark, html[data-theme="dark"]) body {
     color-scheme: dark;
   }
   body {
@@ -75,7 +75,7 @@ html[data-theme="dark"] {
   scrollbar-width: thin;
   scrollbar-color: #CBD5E1 transparent;
 }
-html[data-theme="dark"] * {
+:is(html.dark, html[data-theme="dark"]) * {
   scrollbar-color: #334155 transparent;
 }
 *::-webkit-scrollbar {
@@ -89,7 +89,7 @@ html[data-theme="dark"] * {
   background-color: #CBD5E1;
   border-radius: 6px;
 }
-html[data-theme="dark"] *::-webkit-scrollbar-thumb {
+:is(html.dark, html[data-theme="dark"]) *::-webkit-scrollbar-thumb {
   background-color: #334155;
 }
 *::-webkit-scrollbar-thumb:hover {
@@ -131,36 +131,38 @@ html[data-theme="dark"] *::-webkit-scrollbar-thumb {
 /* ============================================================================
    FLOODLIGHT ARENA (DARK MODE) TOKEN ADAPTATION (>= 4.5:1 WCAG AA CONTRAST)
    ============================================================================ */
-html[data-theme="dark"] .bg-\[\#F4F6FA\] { background-color: #090D16 !important; }
-html[data-theme="dark"] .bg-\[\#FFFFFF\],
-html[data-theme="dark"] .bg-\[\#FFFFFF\]\/95,
-html[data-theme="dark"] .bg-\[\#FFFFFF\]\/90 { background-color: #111827 !important; }
-html[data-theme="dark"] .bg-\[\#EEF2F7\] { background-color: #1E293B !important; }
-html[data-theme="dark"] .border-\[\#E2E8F0\] { border-color: #1F2937 !important; }
-html[data-theme="dark"] .text-\[\#0F172A\] { color: #F8FAFC !important; }
-html[data-theme="dark"] .text-\[\#334155\] { color: #CBD5E1 !important; }
-html[data-theme="dark"] .text-\[\#64748B\] { color: #94A3B8 !important; }
-html[data-theme="dark"] .text-\[\#1D4ED8\] { color: #60A5FA !important; }
-html[data-theme="dark"] .text-\[\#059669\] { color: #34D399 !important; }
-html[data-theme="dark"] .text-\[\#EA580C\],
-html[data-theme="dark"] .text-\[\#C2410C\] { color: #FB923C !important; }
-html[data-theme="dark"] .text-\[\#DC2626\] { color: #F87171 !important; }
-html[data-theme="dark"] .from-\[\#FFFFFF\]\/95,
-html[data-theme="dark"] .from-\[\#FFFFFF\]\/90,
-html[data-theme="dark"] .via-\[\#FFFFFF\]\/88,
-html[data-theme="dark"] .via-\[\#FFFFFF\]\/75,
-html[data-theme="dark"] .via-\[\#FFFFFF\],
-html[data-theme="dark"] .to-\[\#FFFFFF\],
-html[data-theme="dark"] .to-\[\#F4F6FA\]\/80,
-html[data-theme="dark"] .to-\[\#F4F6FA\]\/70 {
+:is(html.dark, html[data-theme="dark"]) .bg-\[\#F4F6FA\] { background-color: #090D16 !important; }
+:is(html.dark, html[data-theme="dark"]) .bg-\[\#FFFFFF\],
+:is(html.dark, html[data-theme="dark"]) .bg-\[\#FFFFFF\]\/95,
+:is(html.dark, html[data-theme="dark"]) .bg-\[\#FFFFFF\]\/90 { background-color: #111827 !important; }
+:is(html.dark, html[data-theme="dark"]) .bg-\[\#EEF2F7\] { background-color: #1E293B !important; }
+:is(html.dark, html[data-theme="dark"]) .border-\[\#E2E8F0\] { border-color: #1F2937 !important; }
+:is(html.dark, html[data-theme="dark"]) .text-\[\#0F172A\] { color: #F8FAFC !important; }
+:is(html.dark, html[data-theme="dark"]) .text-\[\#334155\] { color: #CBD5E1 !important; }
+:is(html.dark, html[data-theme="dark"]) .text-\[\#475569\] { color: #CBD5E1 !important; }
+:is(html.dark, html[data-theme="dark"]) .text-\[\#64748B\] { color: #94A3B8 !important; }
+:is(html.dark, html[data-theme="dark"]) .bg-\[\#CBD5E1\] { background-color: #334155 !important; }
+:is(html.dark, html[data-theme="dark"]) .text-\[\#1D4ED8\] { color: #60A5FA !important; }
+:is(html.dark, html[data-theme="dark"]) .text-\[\#059669\] { color: #34D399 !important; }
+:is(html.dark, html[data-theme="dark"]) .text-\[\#EA580C\],
+:is(html.dark, html[data-theme="dark"]) .text-\[\#C2410C\] { color: #FB923C !important; }
+:is(html.dark, html[data-theme="dark"]) .text-\[\#DC2626\] { color: #F87171 !important; }
+:is(html.dark, html[data-theme="dark"]) .from-\[\#FFFFFF\]\/95,
+:is(html.dark, html[data-theme="dark"]) .from-\[\#FFFFFF\]\/90,
+:is(html.dark, html[data-theme="dark"]) .via-\[\#FFFFFF\]\/88,
+:is(html.dark, html[data-theme="dark"]) .via-\[\#FFFFFF\]\/75,
+:is(html.dark, html[data-theme="dark"]) .via-\[\#FFFFFF\],
+:is(html.dark, html[data-theme="dark"]) .to-\[\#FFFFFF\],
+:is(html.dark, html[data-theme="dark"]) .to-\[\#F4F6FA\]\/80,
+:is(html.dark, html[data-theme="dark"]) .to-\[\#F4F6FA\]\/70 {
   --tw-gradient-from: rgba(17, 24, 39, 0.94) var(--tw-gradient-from-position) !important;
   --tw-gradient-via: rgba(17, 24, 39, 0.86) var(--tw-gradient-via-position) !important;
   --tw-gradient-to: rgba(9, 13, 22, 0.8) var(--tw-gradient-to-position) !important;
 }
-html[data-theme="dark"] .broadcast-btn-secondary:hover {
+:is(html.dark, html[data-theme="dark"]) .broadcast-btn-secondary:hover {
   background-color: #1E293B;
 }
-html[data-theme="dark"] select option {
+:is(html.dark, html[data-theme="dark"]) select option {
   background-color: #111827;
   color: #F8FAFC;
 }
@@ -169,7 +171,7 @@ html[data-theme="dark"] select option {
 .broadcast-panel .text-\[\#64748B\] {
   color: #475569;
 }
-html[data-theme="dark"] .broadcast-panel .text-\[\#64748B\] {
+:is(html.dark, html[data-theme="dark"]) .broadcast-panel .text-\[\#64748B\] {
   color: #94A3B8 !important;
 }
 

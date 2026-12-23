@@ -367,14 +367,9 @@ export function AuctionConsoleClient({
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#FFFFFF]/95 via-[#FFFFFF]/88 to-[#F4F6FA]/80" />
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#EA580C]">
-                Live Franchise Auction Controller Deck · Atomic Purse Engine
-              </p>
-              <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
-                Live Auction Console
-              </h1>
-            </div>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
+              Live Auction Console
+            </h1>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1.5 text-[#64748B] shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
                 Teams:{" "}
@@ -424,11 +419,9 @@ export function AuctionConsoleClient({
             </div>
           </div>
           {auctionCompleted && (
-            <div className="relative z-10 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#059669]/40 bg-[#059669]/10 px-3.5 py-2 text-xs text-[#059669]">
-              <span className="inline-flex items-center gap-2 font-semibold">
-                <CheckCircle2 className="h-4 w-4 text-[#059669]" />
-                The auction has ended. All franchises can now download their official acquired player list (CSV &amp; PDF) in the Team Portal.
-              </span>
+            <div className="relative z-10 mt-3 flex items-center gap-2 rounded-lg border border-[#059669]/40 bg-[#059669]/10 px-3.5 py-2 text-xs font-semibold text-[#059669]">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#059669]" />
+              <span>Auction ended. Squad exports are unlocked in Team Portal.</span>
             </div>
           )}
         </section>

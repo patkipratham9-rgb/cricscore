@@ -9,7 +9,8 @@ export interface RealtimeBroadcastEvent {
     | "players"
     | "config"
     | "contact"
-    | "alerts";
+    | "alerts"
+    | "notifications";
   action: string;
   entityId?: string;
   version: number;

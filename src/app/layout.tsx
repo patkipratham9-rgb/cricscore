@@ -80,7 +80,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
@@ -96,7 +96,12 @@ export default function RootLayout({
       <body className="min-h-screen bg-[#F4F6FA] font-sans text-[#0F172A]">
         <JsonLd data={buildOrganizationJsonLd()} />
         <SecurityShield />
-        <ThemeProvider>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
           <CookieConsentProvider>
             <Analytics />
             <MotionProvider>{children}</MotionProvider>

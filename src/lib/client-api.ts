@@ -23,6 +23,8 @@ export const OP_REGISTER_PLAYER = 105;
 export const OP_REGISTER_PLAYER_STATUS = 106;
 export const OP_PRIVACY_CONSENT = 107;
 export const OP_AUCTION_VIEWER = 108;
+export const OP_NOTIFICATIONS = 109;
+export const OP_NOTIFICATION_PREFS = 110;
 
 export const OP_AUTH_LOGIN = 201;
 export const OP_AUTH_VERIFY_2FA = 202;

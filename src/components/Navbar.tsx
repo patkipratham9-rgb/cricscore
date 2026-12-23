@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { MotionTabPill } from "@/components/MotionPrimitives";
+import { NotificationBell } from "@/components/NotificationBell";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
 import type { SessionPayload } from "@/types";
 import type { RealtimeStatus } from "@/hooks/useRealtimeSync";
@@ -240,8 +241,9 @@ export function Navbar({
           })}
         </nav>
 
-        {/* Right: Theme Toggle, Account Identity & Sign In / Sign Out */}
+        {/* Right: Notifications, Theme Toggle, Account Identity & Sign In / Sign Out */}
         <div className="flex shrink-0 items-center gap-2">
+          <NotificationBell session={session} />
           <ThemeToggleButton />
           {session ? (
             <div className="flex items-center gap-2">

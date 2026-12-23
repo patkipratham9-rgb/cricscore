@@ -29,38 +29,16 @@ import { TeamLogo } from "@/components/TeamLogo";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { apiFetch, OP_AUCTION_VIEWER } from "@/lib/client-api";
 import { formatCurrencyINR } from "@/lib/scoring";
-import type { AuctionConsoleSnapshot } from "@/lib/store";
 import type {
-  AuctionPlayerStatus,
-  PlayerRegistrationStatus,
-  PlayerRole,
-  SessionPayload,
-} from "@/types";
-
-export interface UserRegistrationBadge {
-  id: string;
-  reference_id: string;
-  name: string;
-  photo_url: string;
-  role: PlayerRole;
-  jersey_number: number | null;
-  registration_status: PlayerRegistrationStatus;
-  auction_status: AuctionPlayerStatus;
-  base_price: number;
-  sold_price: number;
-  team: {
-    id: string;
-    name: string;
-    short_code: string;
-    logo_url?: string;
-    primary_color: string;
-  } | null;
-}
+  AuctionConsoleSnapshot,
+  PublicAuctionViewerRegistration,
+} from "@/lib/store";
+import type { SessionPayload } from "@/types";
 
 interface UserAuctionViewClientProps {
   session: SessionPayload | null;
   initialSnapshot: AuctionConsoleSnapshot;
-  initialMyRegistrations: UserRegistrationBadge[];
+  initialMyRegistrations: PublicAuctionViewerRegistration[];
 }
 
 export function UserAuctionViewClient({
@@ -69,8 +47,11 @@ export function UserAuctionViewClient({
   initialMyRegistrations,
 }: UserAuctionViewClientProps) {
   const [snapshot, setSnapshot] = useState<AuctionConsoleSnapshot>(initialSnapshot);
-  const [myRegistrations, setMyRegistrations] = useState<UserRegistrationBadge[]>(
-    initialMyRegistrations
+  const [myRegistrations, setMyRegistrations] = useState<
+    PublicAuctionViewerRegistration[]
+  >(initialMyRegistrations);
+  const hasActiveRegistration = myRegistrations.some(
+    (r) => r.registration_status !== "REJECTED"
   );
   const [poolFilter, setPoolFilter] = useState<"ALL" | "AVAILABLE" | "SOLD" | "UNSOLD">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -81,7 +62,7 @@ export function UserAuctionViewClient({
       if (res.ok) {
         const next = (await res.json()) as {
           snapshot: AuctionConsoleSnapshot;
-          myRegistrations: UserRegistrationBadge[];
+          myRegistrations: PublicAuctionViewerRegistration[];
         };
         if (next.snapshot) setSnapshot(next.snapshot);
         if (next.myRegistrations) setMyRegistrations(next.myRegistrations);
@@ -177,11 +158,8 @@ export function UserAuctionViewClient({
                 </span>
               </div>
               <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
-                Live Player Auction Room
+                Live Auction Room
               </h1>
-              <p className="mt-1 text-xs text-[#64748B]">
-                Follow real-time player lots, live franchise purses, Playing XI role quotas, and your personal registration status.
-              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -198,16 +176,18 @@ export function UserAuctionViewClient({
                   href="/login?next=/auction/live"
                   className="broadcast-btn-secondary text-xs"
                 >
-                  <span>Sign In to Track Your Lot</span>
+                  <span>Sign In</span>
                 </Link>
               )}
-              <Link
-                href="/register-player"
-                className="broadcast-btn-primary text-xs"
-              >
-                <UserPlus className="h-3.5 w-3.5" />
-                <span>Register as Player</span>
-              </Link>
+              {!hasActiveRegistration && (
+                <Link
+                  href="/register-player"
+                  className="broadcast-btn-primary text-xs"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  <span>Register</span>
+                </Link>
+              )}
             </div>
           </div>
         </section>
@@ -371,13 +351,10 @@ export function UserAuctionViewClient({
                 </div>
               </div>
             ) : (
-              <div className="mt-6 rounded-xl border border-dashed border-[#E2E8F0] bg-[#EEF2F7] p-10 text-center">
-                <Gavel className="mx-auto h-8 w-8 text-[#64748B]" />
+              <div className="mt-6 rounded-xl border border-dashed border-[#E2E8F0] bg-[#EEF2F7] p-8 text-center">
+                <Gavel className="mx-auto h-7 w-7 text-[#64748B]" />
                 <p className="mt-2 font-display text-sm font-bold text-[#0F172A]">
-                  Waiting for the Auction Controller to stage the next player
-                </p>
-                <p className="mt-1 text-xs text-[#64748B]">
-                  This page updates automatically in real time when bidding opens.
+                  Awaiting next player on the block
                 </p>
               </div>
             )}
@@ -427,17 +404,12 @@ export function UserAuctionViewClient({
         {/* Franchise Purse & Two-Phase Playing XI Quota Board */}
         <section className="broadcast-card p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-4">
-            <div className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-[#1D4ED8]" />
-              <div>
+              <div className="flex items-center gap-2">
+                <Users className="h-5 w-5 text-[#1D4ED8]" />
                 <h2 className="font-display text-base font-bold text-[#0F172A]">
-                  Franchise Purses &amp; Playing XI Quotas
+                  Franchise Purses &amp; XI Quotas
                 </h2>
-                <p className="text-xs text-[#64748B]">
-                  Phase 1 requires 5 Batters (min 1 WK), 2 All-Rounders, and 4 Specialist Bowlers per team before Phase 2 Extras unlock.
-                </p>
               </div>
-            </div>
           </div>
 
           <StaggerContainer className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">

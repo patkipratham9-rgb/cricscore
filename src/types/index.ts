@@ -257,6 +257,52 @@ export interface JerseyNumberChangeRecord {
   created_at: string;
 }
 
+export type NotificationCategory = "SCHEDULE" | "MOMENT" | "AUCTION";
+
+export type NotificationEventType =
+  | "MATCH_SCHEDULED"
+  | "MATCH_REMINDER"
+  | "TOSS_RESULT"
+  | "WICKET"
+  | "MILESTONE_50"
+  | "MILESTONE_100"
+  | "FINAL_OVER_TENSION"
+  | "MATCH_WON"
+  | "AUCTION_LOT_LIVE"
+  | "AUCTION_SOLD"
+  | "AUCTION_UNSOLD"
+  | "AUCTION_PHASE2_UNLOCKED"
+  | "PLAYER_REF_UPDATE";
+
+export interface NotificationPreferenceRecord {
+  user_id: string;
+  schedule_enabled: boolean;
+  moments_enabled: boolean;
+  auction_enabled: boolean;
+  followed_team_ids: string[];
+  player_reference_alerts: boolean;
+  updated_at: string;
+}
+
+export interface UserNotificationRecord {
+  id: string;
+  user_id: string;
+  category: NotificationCategory;
+  event_type: NotificationEventType;
+  title: string;
+  body: string;
+  href: string;
+  match_id: string | null;
+  team_ids: string[];
+  player_id: string | null;
+  reference_id: string | null;
+  idempotency_key: string;
+  is_read: boolean;
+  read_at: string | null;
+  retracted: boolean;
+  created_at: string;
+}
+
 export interface RateLimitRecord {
   key: string;
   attempts: number;
@@ -270,6 +316,8 @@ export type ContactTicketStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED";
 export interface ContactMessageRecord {
   id: string;
   ticket_code: string;
+  ticket_id?: string;
+  user_id?: string | null;
   name: string;
   email: string;
   category: string;

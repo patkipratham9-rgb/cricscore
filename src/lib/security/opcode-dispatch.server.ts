@@ -8,6 +8,8 @@ import * as rRegPlayer from "@/app/api/register-player/route";
 import * as rRegPlayerStatus from "@/app/api/register-player/status/route";
 import * as rPrivacyConsent from "@/app/api/privacy/consent/route";
 import * as rAuctionViewer from "@/app/api/auction/viewer/route";
+import * as rNotifications from "@/app/api/notifications/route";
+import * as rNotificationPrefs from "@/app/api/notifications/preferences/route";
 
 import * as rAuthLogin from "@/app/api/auth/login/route";
 import * as rAuth2fa from "@/app/api/auth/verify-2fa/route";
@@ -83,6 +85,17 @@ const RPC_TABLE: Record<number, StaticEntry | DynamicEntry> = {
   108: {
     kind: "static",
     handlers: { GET: () => rAuctionViewer.GET() },
+  },
+  109: {
+    kind: "static",
+    handlers: { GET: rNotifications.GET, PATCH: rNotifications.PATCH },
+  },
+  110: {
+    kind: "static",
+    handlers: {
+      GET: () => rNotificationPrefs.GET(),
+      PATCH: rNotificationPrefs.PATCH,
+    },
   },
 
   // Auth & Account

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { getServerSession } from "@/lib/security/auth-guard";
 import { getClientIp } from "@/lib/security/rate-limit";
 import { validateHoneypot, verifyTurnstileToken } from "@/lib/security/turnstile";
 import {
@@ -9,8 +10,8 @@ import {
 } from "@/lib/store";
 
 const contactSchema = z.object({
-  name: z.string().min(2, "Please enter your name.").max(120),
-  email: z.string().email("Please enter a valid email address.").max(160),
+  name: z.string().trim().min(2, "Please enter your name.").max(120),
+  email: z.string().trim().email("Please enter a valid email address.").max(160),
   category: z
     .enum([
       "TOURNAMENT_OPS",
@@ -21,10 +22,11 @@ const contactSchema = z.object({
       "GENERAL",
     ])
     .default("GENERAL"),
-  subject: z.string().min(3, "Subject must be at least 3 characters.").max(180),
+  subject: z.string().trim().min(3, "Subject must be at least 3 characters.").max(180),
   message: z
     .string()
-    .min(10, "Please provide at least 10 characters in your message.")
+    .trim()
+    .min(10, "Message must be at least 10 characters.")
     .max(3000),
   turnstileToken: z.string().optional(),
   website: z.string().optional(),
@@ -35,7 +37,11 @@ export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
 
   try {
-    const body = await request.json();
+    const [session, body] = await Promise.all([
+      getServerSession(),
+      request.json(),
+    ]);
+
     const parsed = contactSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -59,7 +65,7 @@ export async function POST(request: NextRequest) {
     const ipLimit = await checkIpRateLimit(ip, "contact");
     if (ipLimit.blocked) {
       return NextResponse.json(
-        { error: "Too many messages submitted. Please wait and try again." },
+        { error: "Too many messages submitted. Try again shortly." },
         { status: 429 }
       );
     }
@@ -73,6 +79,7 @@ export async function POST(request: NextRequest) {
     }
 
     const saved = await createContactMessage({
+      user_id: session?.sub ?? null,
       name: parsed.data.name,
       email: parsed.data.email,
       category: parsed.data.category,
@@ -84,9 +91,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         ok: true,
+        ticketId: saved.ticket_code,
         ticketCode: saved.ticket_code,
         createdAt: saved.created_at,
-        message: "Your inquiry has been logged with the CricScore Tournament Desk.",
+        savedToAccount: Boolean(session),
       },
       { status: 201 }
     );
