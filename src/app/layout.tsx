@@ -19,9 +19,13 @@ const googleVerification =
   process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined;
 
 export const viewport: Viewport = {
-  themeColor: "#F4F6FA",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F4F6FA" },
+    { media: "(prefers-color-scheme: dark)", color: "#090D16" },
+  ],
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
@@ -93,7 +97,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-[#F4F6FA] font-sans text-[#0F172A]">
+      <body className="min-h-[100dvh] bg-[#F4F6FA] pb-[env(safe-area-inset-bottom)] font-sans text-sm text-[#0F172A] sm:text-base">
         <JsonLd data={buildOrganizationJsonLd()} />
         <SecurityShield />
         <ThemeProvider

@@ -184,7 +184,7 @@ export function ContactFormClient({
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F6FA] text-[#0F172A]">
+    <div className="min-h-[100dvh] bg-[#F4F6FA] pb-[calc(2rem+env(safe-area-inset-bottom))] text-[#0F172A]">
       <Navbar session={session} tournamentName={tournamentName} />
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 pt-6 sm:px-6">
@@ -224,7 +224,7 @@ export function ContactFormClient({
                   type="button"
                   onClick={() => void handleCopyCode(ticket.code)}
                   aria-label="Copy Ticket ID"
-                  className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md border border-[#E2E8F0] text-[#1D4ED8]"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-[#E2E8F0] text-[#1D4ED8]"
                 >
                   {copiedCode ? (
                     <Check className="h-3.5 w-3.5 text-[#059669]" />

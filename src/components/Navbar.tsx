@@ -160,16 +160,16 @@ export function Navbar({
       ref={menuContainerRef}
       className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-[#FFFFFF]/95 backdrop-blur-xl shadow-[0_2px_12px_rgba(15,23,42,0.06)]"
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6">
         {/* Left: Mobile/Tablet Menu Button + Clickable Brand Logo */}
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={menuOpen}
             aria-controls="mobile-nav-drawer"
             onClick={() => setMenuOpen((v) => !v)}
-            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition lg:hidden ${
+            className={`inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition lg:hidden ${
               menuOpen
                 ? "border-[#1D4ED8] bg-[#1D4ED8] text-white shadow-glow"
                 : "border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A] hover:border-[#1D4ED8] hover:bg-[#EEF2F7]"
@@ -267,18 +267,19 @@ export function Navbar({
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition hover:border-[#DC2626]/50 hover:bg-[#DC2626]/10 hover:text-[#DC2626]"
+                aria-label="Sign Out"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 text-xs font-semibold text-[#0F172A] transition hover:border-[#DC2626]/50 hover:bg-[#DC2626]/10 hover:text-[#DC2626]"
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut className="h-4 w-4" />
                 <span className="hidden sm:inline">Sign Out</span>
               </button>
             </div>
           ) : (
             <Link
               href="/login"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-bold text-white shadow-glow transition hover:bg-[#1E40AF]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 text-xs font-bold text-white shadow-glow transition hover:bg-[#1E40AF]"
             >
-              <LogIn className="h-3.5 w-3.5" />
+              <LogIn className="h-4 w-4" />
               <span>Sign In</span>
             </Link>
           )}
@@ -294,7 +295,7 @@ export function Navbar({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="border-t border-[#E2E8F0] bg-[#FFFFFF] px-4 py-4 shadow-[0_12px_28px_rgba(15,23,42,0.1)] lg:hidden"
+            className="border-t border-[#E2E8F0] bg-[#FFFFFF] px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_12px_28px_rgba(15,23,42,0.1)] lg:hidden"
           >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1 rounded-md border border-[#059669]/40 bg-[#059669]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#059669]">
@@ -312,7 +313,7 @@ export function Navbar({
             )}
           </div>
 
-          <nav aria-label="Mobile navigation" className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          <nav aria-label="Mobile navigation" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href;
@@ -321,7 +322,7 @@ export function Navbar({
                   key={item.href}
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
-                  className={`flex items-center justify-between gap-2.5 rounded-lg px-3.5 py-2.5 text-sm font-semibold transition ${
+                  className={`flex min-h-[44px] items-center justify-between gap-2.5 rounded-lg px-3.5 py-2.5 text-sm font-semibold transition ${
                     active
                       ? "border border-[#1D4ED8]/30 bg-[#1D4ED8]/10 text-[#1D4ED8]"
                       : "border border-[#E2E8F0] bg-[#F4F6FA] text-[#0F172A] hover:bg-[#EEF2F7]"

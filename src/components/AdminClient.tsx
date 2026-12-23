@@ -1001,7 +1001,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
   ).length;
 
   return (
-    <div className="min-h-screen pb-16">
+    <div className="min-h-[100dvh] pb-[calc(4rem+env(safe-area-inset-bottom))]">
       <Navbar
         session={session}
         realtimeStatus={realtimeStatus}
@@ -1043,7 +1043,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
               </p>
               <Link
                 href="/admin/database"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1.5 text-xs font-bold text-[#0F172A] transition hover:border-[#1D4ED8] hover:text-[#0F172A]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3.5 text-xs font-bold text-[#0F172A] transition hover:border-[#1D4ED8] hover:text-[#0F172A]"
               >
                 <Database className="h-3.5 w-3.5 text-[#1D4ED8]" />
                 Database Inspector
@@ -1064,7 +1064,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
 
           <nav
             aria-label="Admin sections"
-            className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-1.5 sm:grid-cols-4 lg:grid-cols-7 shadow-[0_2px_12px_rgba(15,23,42,0.06)]"
+            className="grid grid-cols-2 gap-2 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-2 sm:grid-cols-4 lg:grid-cols-7 shadow-[0_2px_12px_rgba(15,23,42,0.06)]"
           >
             {(
               [
@@ -1099,7 +1099,7 @@ export function AdminClient({ session, initialData }: AdminClientProps) {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`relative inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2.5 text-xs font-bold whitespace-nowrap transition ${
+                  className={`relative inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-2.5 text-xs font-bold whitespace-nowrap transition ${
                     isActive
                       ? "text-white"
                       : "text-[#334155] hover:bg-[#EEF2F7] hover:text-[#0F172A]"

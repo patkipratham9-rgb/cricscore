@@ -709,8 +709,8 @@ export function DashboardClient({
               )}
             </div>
 
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-left text-xs">
+            <div className="mt-3 -mx-2 overflow-x-auto px-2 sm:mx-0 sm:px-0">
+              <table className="w-full min-w-[540px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-[#E2E8F0] text-[11px] uppercase tracking-wider text-[#64748B]">
                     <th className="py-2.5 pr-2">#</th>
@@ -1232,7 +1232,7 @@ export function DashboardClient({
                       key={tab.id}
                       type="button"
                       onClick={() => setLeaderboardTab(tab.id)}
-                      className={`relative rounded-md px-2.5 py-1 transition ${
+                      className={`relative min-h-[44px] rounded-md px-3 transition ${
                         active
                           ? "text-white"
                           : "text-[#64748B] hover:text-[#0F172A]"

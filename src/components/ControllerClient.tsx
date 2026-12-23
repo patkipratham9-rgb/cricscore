@@ -343,13 +343,73 @@ export function ControllerClient({
     }
   }
 
+  const showMobilePad = Boolean(
+    activeMatch && activeMatch.status === "LIVE" && !matchLocked
+  );
+
+  const pinnedInnRuns = activeMatch
+    ? activeMatch.current_innings === 1
+      ? activeMatch.innings1_runs
+      : activeMatch.innings2_runs
+    : 0;
+  const pinnedInnWkts = activeMatch
+    ? activeMatch.current_innings === 1
+      ? activeMatch.innings1_wickets
+      : activeMatch.innings2_wickets
+    : 0;
+  const pinnedInnBalls = activeMatch
+    ? activeMatch.current_innings === 1
+      ? activeMatch.innings1_balls
+      : activeMatch.innings2_balls
+    : 0;
+  const pinnedBattingTeam = activeMatch?.batting_team_id
+    ? teamMap.get(activeMatch.batting_team_id)
+    : activeMatch
+      ? teamMap.get(activeMatch.team_a_id)
+      : null;
+
   return (
-    <div className="min-h-screen pb-16">
+    <div
+      className={`min-h-[100dvh] ${
+        showMobilePad
+          ? "pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-16"
+          : "pb-[calc(4rem+env(safe-area-inset-bottom))]"
+      }`}
+    >
       <Navbar
         session={session}
         realtimeStatus={realtimeStatus}
         tournamentName={tournamentName}
       />
+
+      {/* Pinned Mobile Live Score Header */}
+      {activeMatch &&
+        (activeMatch.status === "LIVE" ||
+          activeMatch.status === "INNINGS_BREAK") && (
+          <div className="sticky top-[61px] z-30 border-b border-[#E2E8F0] bg-[#FFFFFF]/95 px-3 py-2 backdrop-blur-xl lg:hidden">
+            <div className="mx-auto flex max-w-7xl items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="rounded bg-[#EA580C]/15 px-1.5 py-0.5 text-[10px] font-black uppercase text-[#EA580C]">
+                  {matchLocked ? "LOCKED" : `INN ${activeMatch.current_innings}`}
+                </span>
+                <span className="truncate font-display text-sm font-bold text-[#0F172A]">
+                  {pinnedBattingTeam?.short_code || "BAT"}
+                </span>
+                <span className="font-mono text-base font-black text-[#1D4ED8] tabular-nums">
+                  {pinnedInnRuns}/{pinnedInnWkts}
+                </span>
+                <span className="font-mono text-xs text-[#64748B] tabular-nums">
+                  ({Math.floor(pinnedInnBalls / 6)}.{pinnedInnBalls % 6} ov)
+                </span>
+              </div>
+              {activeMatch.current_innings === 2 && activeMatch.target_runs && (
+                <span className="shrink-0 font-mono text-xs font-bold text-[#059669] tabular-nums">
+                  Tgt {activeMatch.target_runs}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 pt-6 sm:px-6">
         <Breadcrumbs
@@ -1113,6 +1173,112 @@ export function ControllerClient({
           </>
         )}
       </main>
+
+      {/* Thumb-Friendly Sticky Mobile Scoring Pad (360px–430px) */}
+      {showMobilePad && (
+        <div
+          aria-label="Mobile quick scoring pad"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8F0] bg-[#FFFFFF]/95 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.12)] backdrop-blur-xl lg:hidden"
+        >
+          <div className="mx-auto max-w-md space-y-2">
+            {/* Row 1: Runs Off Bat (0, 1, 2, 3, 4, 6) */}
+            <div className="grid grid-cols-6 gap-2">
+              {[
+                { label: "0", runs: 0, cls: "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A]" },
+                { label: "1", runs: 1, cls: "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A]" },
+                { label: "2", runs: 2, cls: "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A]" },
+                { label: "3", runs: 3, cls: "border-[#E2E8F0] bg-[#EEF2F7] text-[#0F172A]" },
+                { label: "4", runs: 4, cls: "border-[#059669]/60 bg-[#059669]/15 text-[#059669]" },
+                { label: "6", runs: 6, cls: "border-[#EA580C]/60 bg-[#EA580C]/15 text-[#EA580C]" },
+              ].map((key) => (
+                <button
+                  key={key.label}
+                  type="button"
+                  disabled={busy || matchLocked}
+                  onClick={() =>
+                    void handleScoreBall({
+                      runsOffBat: key.runs,
+                      extraType: "NONE",
+                      extraRuns: 0,
+                      isWicket: false,
+                    })
+                  }
+                  className={`flex min-h-[44px] items-center justify-center rounded-xl border font-mono text-base font-black tabular-nums transition active:scale-95 disabled:opacity-40 ${key.cls}`}
+                >
+                  {key.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Row 2: Extras, Wicket & Undo */}
+            <div className="grid grid-cols-5 gap-2">
+              <button
+                type="button"
+                disabled={busy || matchLocked}
+                onClick={() =>
+                  void handleScoreBall({
+                    runsOffBat: 0,
+                    extraType: "WIDE",
+                    extraRuns: 1,
+                    isWicket: false,
+                  })
+                }
+                className="flex min-h-[44px] items-center justify-center rounded-xl border border-[#EA580C]/45 bg-[#EA580C]/10 text-xs font-black text-[#C2410C] active:scale-95 disabled:opacity-40"
+              >
+                Wd
+              </button>
+              <button
+                type="button"
+                disabled={busy || matchLocked}
+                onClick={() =>
+                  void handleScoreBall({
+                    runsOffBat: 0,
+                    extraType: "NO_BALL",
+                    extraRuns: 1,
+                    isWicket: false,
+                  })
+                }
+                className="flex min-h-[44px] items-center justify-center rounded-xl border border-[#EA580C]/45 bg-[#EA580C]/10 text-xs font-black text-[#C2410C] active:scale-95 disabled:opacity-40"
+              >
+                NB
+              </button>
+              <button
+                type="button"
+                disabled={busy || matchLocked}
+                onClick={() =>
+                  void handleScoreBall({
+                    runsOffBat: 0,
+                    extraType: "LEG_BYE",
+                    extraRuns: 1,
+                    isWicket: false,
+                  })
+                }
+                className="flex min-h-[44px] items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#EEF2F7] text-xs font-bold text-[#0F172A] active:scale-95 disabled:opacity-40"
+              >
+                B/LB
+              </button>
+              <button
+                type="button"
+                disabled={busy || matchLocked}
+                onClick={() => setShowWicketPanel((v) => !v)}
+                className="flex min-h-[44px] items-center justify-center rounded-xl border border-[#DC2626]/55 bg-[#DC2626]/15 text-xs font-black text-[#DC2626] active:scale-95 disabled:opacity-40"
+              >
+                W
+              </button>
+              <button
+                type="button"
+                disabled={busy || currentInningsBallCount === 0}
+                onClick={handleUndoLastBall}
+                aria-label="Undo last delivery"
+                className="flex min-h-[44px] items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] text-xs font-bold text-[#334155] active:scale-95 disabled:opacity-40"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <Footer />
     </div>
   );

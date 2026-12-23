@@ -340,7 +340,7 @@ export function AuctionConsoleClient({
   const activeSlabIndex = nextBidDetails?.slabIndex ?? 1;
 
   return (
-    <div className="min-h-screen pb-16">
+    <div className="min-h-[100dvh] pb-[calc(4rem+env(safe-area-inset-bottom))]">
       <Navbar
         session={session}
         realtimeStatus={realtimeStatus}

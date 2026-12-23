@@ -121,7 +121,7 @@ export function UserAuctionViewClient({
   }, [snapshot.players]);
 
   return (
-    <div className="min-h-screen pb-16">
+    <div className="min-h-[100dvh] pb-[calc(4rem+env(safe-area-inset-bottom))]">
       <Navbar
         session={session}
         realtimeStatus={realtimeStatus}
@@ -510,7 +510,7 @@ export function UserAuctionViewClient({
                       key={tab.id}
                       type="button"
                       onClick={() => setPoolFilter(tab.id)}
-                      className={`relative rounded-md px-2.5 py-1 transition ${
+                      className={`relative min-h-[44px] rounded-md px-3 transition ${
                         active ? "text-white" : "text-[#64748B] hover:text-[#0F172A]"
                       }`}
                     >

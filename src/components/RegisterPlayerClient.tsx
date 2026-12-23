@@ -318,7 +318,7 @@ export function RegisterPlayerClient({
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F6FA] text-[#0F172A]">
+    <div className="min-h-[100dvh] bg-[#F4F6FA] pb-[calc(2rem+env(safe-area-inset-bottom))] text-[#0F172A]">
       <Navbar
         session={session}
         realtimeStatus={realtimeStatus}
@@ -347,7 +347,7 @@ export function RegisterPlayerClient({
               <button
                 type="button"
                 onClick={() => setPageView("register")}
-                className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition ${
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition ${
                   pageView === "register"
                     ? "bg-[#1D4ED8] text-white shadow-glow"
                     : "text-[#334155] hover:text-[#0F172A]"
@@ -359,7 +359,7 @@ export function RegisterPlayerClient({
               <button
                 type="button"
                 onClick={() => setPageView("status")}
-                className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition ${
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition ${
                   pageView === "status"
                     ? "bg-[#1D4ED8] text-white shadow-glow"
                     : "text-[#334155] hover:text-[#0F172A]"

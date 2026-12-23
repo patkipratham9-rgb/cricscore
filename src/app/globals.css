@@ -44,6 +44,8 @@ html[data-theme="light"] {
     color-scheme: light;
     overflow-x: clip;
     max-width: 100%;
+    scroll-padding-top: 5.5rem;
+    scroll-padding-bottom: 6rem;
   }
   :is(html.dark, html[data-theme="dark"]),
   :is(html.dark, html[data-theme="dark"]) body {
@@ -112,19 +114,19 @@ html[data-theme="light"] {
     background-color: var(--cs-surface);
     border-color: var(--cs-border);
     color: var(--cs-text-primary);
-    @apply w-full rounded-lg border px-3.5 py-2.5 text-sm placeholder-[#64748B] transition hover:border-[#94A3B8] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/25;
+    @apply min-h-[44px] w-full rounded-lg border px-3.5 py-2.5 text-base placeholder-[#64748B] transition hover:border-[#94A3B8] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/25 sm:text-sm;
   }
   .broadcast-btn-primary {
-    @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2.5 text-sm font-bold text-white shadow-glow transition hover:bg-[#1E40AF] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2.5 text-sm font-bold text-white shadow-glow transition hover:bg-[#1E40AF] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .broadcast-btn-secondary {
     background-color: var(--cs-surface);
     border-color: var(--cs-border);
     color: var(--cs-text-primary);
-    @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition hover:border-[#1D4ED8]/60 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition hover:border-[#1D4ED8]/60 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .broadcast-btn-danger {
-    @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-[#DC2626]/40 bg-[#DC2626]/10 px-4 py-2.5 text-sm font-semibold text-[#DC2626] transition hover:bg-[#DC2626]/15 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[#DC2626]/40 bg-[#DC2626]/10 px-4 py-2.5 text-sm font-semibold text-[#DC2626] transition hover:bg-[#DC2626]/15 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
   }
 }
 
