@@ -72,6 +72,8 @@ export interface SessionPayload {
   twoFactorVerified: boolean;
   iat?: number;
   exp?: number;
+  sessionStartedAt?: number;
+  sessionExpiresAt?: number;
 }
 
 export interface TeamRecord {

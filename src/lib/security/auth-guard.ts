@@ -1,8 +1,13 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import {
+  clearAuthCookies,
   getAdminAccessTtlSeconds,
+  SESSION_CAP_COOKIE_NAME,
   SESSION_COOKIE_NAME,
+  SESSION_HARD_CAP_MS,
+  shouldUseSecureCookie,
+  verifySessionCapToken,
   verifySessionToken,
 } from "@/lib/security/jwt";
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
@@ -24,12 +29,31 @@ function decodeJwtExpUnverified(jwt?: string): number | undefined {
   }
 }
 
+async function resolveSessionCapState(
+  cookieStore: Awaited<ReturnType<typeof cookies>>
+): Promise<{
+  hasCookie: boolean;
+  expired: boolean;
+  cap: Awaited<ReturnType<typeof verifySessionCapToken>>;
+}> {
+  const raw = cookieStore.get(SESSION_CAP_COOKIE_NAME)?.value;
+  if (!raw) {
+    return { hasCookie: false, expired: false, cap: null };
+  }
+  const verified = await verifySessionCapToken(raw);
+  if (!verified || Date.now() >= verified.sessionExpiresAt) {
+    return { hasCookie: true, expired: true, cap: null };
+  }
+  return { hasCookie: true, expired: false, cap: verified };
+}
+
 /**
  * Verifies the caller via Supabase Auth (`supabase.auth.getUser()`, never `getSession()`)
  * and extracts RBAC role strictly from `user.app_metadata.role` (never `user_metadata`).
  *
- * When `strictNoRefresh` is true (used for `/admin/**` and `/api/admin/**`),
- * prevents silent token refresh if the access token has already expired.
+ * Enforces both:
+ * 1. The server-side 48-hour hard session cap (`apex_session_cap` or `last_sign_in_at + 48h`).
+ * 2. Stricter Admin non-refreshing access-token lifetime on `/admin/**` and `/api/admin/**`.
  */
 export async function getSupabaseAuthSession(options?: {
   strictNoRefresh?: boolean;
@@ -37,6 +61,15 @@ export async function getSupabaseAuthSession(options?: {
   try {
     const cookieStore = await cookies();
     const strictNoRefresh = Boolean(options?.strictNoRefresh);
+
+    const capState = await resolveSessionCapState(cookieStore);
+    if (capState.expired) {
+      const supabase = await createSupabaseServerClient();
+      if (supabase) {
+        await supabase.auth.signOut().catch(() => undefined);
+      }
+      return null;
+    }
 
     // Inspect incoming Supabase auth cookie access-token exp before calling getUser()
     // so expired Admin access tokens are NEVER silently refreshed on admin endpoints.
@@ -79,7 +112,33 @@ export async function getSupabaseAuthSession(options?: {
 
     if (error || !user) return null;
 
+    // Enforce 48-hour absolute hard cap using cap cookie or Supabase last_sign_in_at
+    const lastSignInMs = user.last_sign_in_at ? Date.parse(user.last_sign_in_at) : NaN;
+    const fallbackCapExpiresAt = Number.isFinite(lastSignInMs)
+      ? lastSignInMs + SESSION_HARD_CAP_MS
+      : undefined;
+    const effectiveCapExpiresAt =
+      capState.cap && capState.cap.sub === user.id
+        ? capState.cap.sessionExpiresAt
+        : fallbackCapExpiresAt;
+
+    if (
+      typeof effectiveCapExpiresAt === "number" &&
+      Date.now() >= effectiveCapExpiresAt
+    ) {
+      await supabase.auth.signOut().catch(() => undefined);
+      return null;
+    }
+
     const session = supabaseUserToSessionPayload(user);
+    if (capState.cap && capState.cap.sub === user.id) {
+      session.sessionStartedAt = capState.cap.sessionStartedAt;
+      session.sessionExpiresAt = capState.cap.sessionExpiresAt;
+    } else if (typeof fallbackCapExpiresAt === "number" && Number.isFinite(lastSignInMs)) {
+      session.sessionStartedAt = lastSignInMs;
+      session.sessionExpiresAt = fallbackCapExpiresAt;
+    }
+
     if (typeof incomingSbExp === "number") {
       session.exp = incomingSbExp;
     } else if (session.role === "ADMIN") {
@@ -101,6 +160,7 @@ export async function getSupabaseAuthSession(options?: {
  * Resolves the authenticated session on the server:
  * 1. Verifies `@supabase/ssr` cookie tokens via `supabase.auth.getUser()` + `app_metadata.role`.
  * 2. Falls back to CricScore's signed HTTP-only `apex_session` JWT cookie and active account lookup.
+ * 3. Strictly enforces the server-side 48-hour hard cap (`apex_session_cap` + `sessionExpiresAt`).
  */
 export async function getServerSession(options?: {
   strictNoRefresh?: boolean;
@@ -111,6 +171,11 @@ export async function getServerSession(options?: {
   }
 
   const cookieStore = await cookies();
+  const capState = await resolveSessionCapState(cookieStore);
+  if (capState.expired) {
+    return null;
+  }
+
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
 
@@ -121,7 +186,17 @@ export async function getServerSession(options?: {
     return null;
   }
 
-  // Verify the backing account still exists and is active (revokes deleted referees/teams immediately)
+  // Enforce 48-hour hard cap from either the signed cap cookie or embedded sessionExpiresAt
+  const hardExpiresAt =
+    capState.cap && capState.cap.sub === session.sub
+      ? capState.cap.sessionExpiresAt
+      : session.sessionExpiresAt;
+
+  if (typeof hardExpiresAt === "number" && Date.now() >= hardExpiresAt) {
+    return null;
+  }
+
+  // Verify the backing account still exists and is active
   const user = await findUserById(session.sub);
   if (!user || !user.is_active || user.role !== session.role) {
     return null;
@@ -138,8 +213,8 @@ export async function getServerSession(options?: {
 /**
  * Server-side RBAC guard for mutating and sensitive API route handlers:
  * - Calls `supabase.auth.getUser()` (never `getSession()`) via `getServerSession()`.
- * - For ADMIN-only routes, enforces strict access-token-only non-refreshing verification.
- * - Returns `401 Unauthorized` when unauthenticated or access token has expired.
+ * - Enforces the 48-hour absolute session cap and stricter Admin non-refreshing policy.
+ * - On expiry, clears all auth/session cookies and returns `401 Unauthorized`.
  * - Enforces role checks strictly from `user.app_metadata.role` (never `user_metadata`),
  *   returning `403 Forbidden` if the caller lacks permission.
  */
@@ -151,17 +226,46 @@ export async function requireRole(
   const session = await getServerSession({ strictNoRefresh: isAdminOnlyGuard });
 
   if (!session) {
-    return {
-      error: NextResponse.json(
-        {
-          error: isAdminOnlyGuard
-            ? "Admin session expired or missing. Please sign in again."
+    const cookieStore = await cookies();
+    const hadSessionCookies = Boolean(
+      cookieStore.get(SESSION_COOKIE_NAME)?.value ||
+        cookieStore.get(SESSION_CAP_COOKIE_NAME)?.value ||
+        cookieStore.getAll().some((c) => c.name.startsWith("sb-"))
+    );
+
+    const errorRes = NextResponse.json(
+      {
+        error: isAdminOnlyGuard
+          ? "Admin session expired or missing. Please sign in again."
+          : hadSessionCookies
+            ? "Session expired. Please sign in again."
             : "Authentication required.",
-          code: isAdminOnlyGuard ? "ADMIN_SESSION_EXPIRED" : "AUTH_REQUIRED",
-        },
-        { status: 401, headers: { "Cache-Control": "no-store" } }
-      ),
-    };
+        code: isAdminOnlyGuard
+          ? "ADMIN_SESSION_EXPIRED"
+          : hadSessionCookies
+            ? "SESSION_EXPIRED"
+            : "AUTH_REQUIRED",
+      },
+      { status: 401, headers: { "Cache-Control": "no-store" } }
+    );
+
+    if (hadSessionCookies) {
+      clearAuthCookies(errorRes);
+      const secure = shouldUseSecureCookie();
+      for (const c of cookieStore.getAll()) {
+        if (c.name.startsWith("sb-")) {
+          errorRes.cookies.set(c.name, "", {
+            httpOnly: true,
+            secure,
+            sameSite: "strict",
+            path: "/",
+            maxAge: 0,
+          });
+        }
+      }
+    }
+
+    return { error: errorRes };
   }
 
   if (session.role === "ADMIN" && !session.twoFactorVerified) {

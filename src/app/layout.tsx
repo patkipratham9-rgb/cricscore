@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@/components/Analytics";
 import { CookieConsentProvider } from "@/components/CookieConsent";
+import { GuestLoginPrompt } from "@/components/GuestLoginPrompt";
 import { JsonLd } from "@/components/JsonLd";
 import { MotionProvider } from "@/components/MotionProvider";
 import { SecurityShield } from "@/components/SecurityShield";
@@ -99,6 +100,7 @@ export default function RootLayout({
           <CookieConsentProvider>
             <Analytics />
             <MotionProvider>{children}</MotionProvider>
+            <GuestLoginPrompt />
           </CookieConsentProvider>
         </ThemeProvider>
       </body>

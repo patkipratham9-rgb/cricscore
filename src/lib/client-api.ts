@@ -28,6 +28,7 @@ export const OP_AUTH_LOGIN = 201;
 export const OP_AUTH_VERIFY_2FA = 202;
 export const OP_AUTH_REGISTER = 203;
 export const OP_AUTH_LOGOUT = 204;
+export const OP_AUTH_ME = 205;
 export const OP_AUTH_2FA_QR = 206;
 export const OP_ACCOUNT_DELETE = 207;
 

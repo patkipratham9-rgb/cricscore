@@ -4,9 +4,13 @@ import { z } from "zod";
 import {
   attachPending2FACookie,
   attachRefreshCookie,
+  attachSessionCapCookie,
   attachSessionCookie,
+  clearGuestFirstSeenCookie,
+  createSessionCapBounds,
   signPending2FAToken,
   signRefreshToken,
+  signSessionCapToken,
   signSessionToken,
 } from "@/lib/security/jwt";
 import { verifyPassword } from "@/lib/security/password";
@@ -180,6 +184,7 @@ export async function POST(request: NextRequest) {
       clearIpRateLimit(ip, "login"),
     ]);
 
+    const capBounds = createSessionCapBounds(user.role);
     const sessionPayload = {
       sub: user.id,
       username: user.username,
@@ -188,10 +193,18 @@ export async function POST(request: NextRequest) {
       displayName: user.display_name,
       teamId: user.team_id,
       twoFactorVerified: false,
+      sessionStartedAt: capBounds.sessionStartedAt,
+      sessionExpiresAt: capBounds.sessionExpiresAt,
     };
-    const [token, refreshToken] = await Promise.all([
+    const [token, refreshToken, capToken] = await Promise.all([
       signSessionToken(sessionPayload),
-      signRefreshToken(sessionPayload),
+      signRefreshToken(sessionPayload, capBounds),
+      signSessionCapToken({
+        sub: user.id,
+        role: user.role,
+        sessionStartedAt: capBounds.sessionStartedAt,
+        sessionExpiresAt: capBounds.sessionExpiresAt,
+      }),
     ]);
 
     const redirectTo =
@@ -207,7 +220,9 @@ export async function POST(request: NextRequest) {
       redirectTo,
     });
     attachSessionCookie(response, token, request.url, user.role);
-    attachRefreshCookie(response, refreshToken, request.url);
+    attachRefreshCookie(response, refreshToken, request.url, capBounds.ttlSeconds);
+    attachSessionCapCookie(response, capToken, capBounds.ttlSeconds, request.url);
+    clearGuestFirstSeenCookie(response, request.url);
     return response;
   } catch (err) {
     console.error("Login error:", err);

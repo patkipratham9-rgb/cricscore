@@ -1,10 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import {
+  attachSessionCapCookie,
   attachSessionCookie,
+  clearGuestFirstSeenCookie,
+  createSessionCapBounds,
   PENDING_2FA_COOKIE_NAME,
   REFRESH_COOKIE_NAME,
   shouldUseSecureCookie,
+  signSessionCapToken,
   signSessionToken,
   verifyPending2FAToken,
 } from "@/lib/security/jwt";
@@ -118,15 +122,26 @@ export async function POST(request: NextRequest) {
       clearIpRateLimit(ip, "2fa"),
     ]);
 
-    const sessionToken = await signSessionToken({
-      sub: user.id,
-      username: user.username,
-      email: user.email,
-      role: user.role,
-      displayName: user.display_name,
-      teamId: user.team_id,
-      twoFactorVerified: true,
-    });
+    const capBounds = createSessionCapBounds("ADMIN");
+    const [sessionToken, capToken] = await Promise.all([
+      signSessionToken({
+        sub: user.id,
+        username: user.username,
+        email: user.email,
+        role: user.role,
+        displayName: user.display_name,
+        teamId: user.team_id,
+        twoFactorVerified: true,
+        sessionStartedAt: capBounds.sessionStartedAt,
+        sessionExpiresAt: capBounds.sessionExpiresAt,
+      }),
+      signSessionCapToken({
+        sub: user.id,
+        role: "ADMIN",
+        sessionStartedAt: capBounds.sessionStartedAt,
+        sessionExpiresAt: capBounds.sessionExpiresAt,
+      }),
+    ]);
 
     const response = NextResponse.json({
       verified: true,
@@ -134,8 +149,10 @@ export async function POST(request: NextRequest) {
       redirectTo: "/admin",
     });
 
-    // Strict access-token-only session for ADMIN (never attach a refresh cookie)
+    // Strict access-token-only session for ADMIN (shorter TTL takes precedence over 48h cap)
     attachSessionCookie(response, sessionToken, request.url, "ADMIN");
+    attachSessionCapCookie(response, capToken, capBounds.ttlSeconds, request.url);
+    clearGuestFirstSeenCookie(response, request.url);
     response.cookies.set(REFRESH_COOKIE_NAME, "", {
       httpOnly: true,
       secure: shouldUseSecureCookie(request.url),

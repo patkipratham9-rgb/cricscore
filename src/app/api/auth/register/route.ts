@@ -3,8 +3,12 @@ import { z } from "zod";
 import { validateComplianceSubmission } from "@/lib/compliance";
 import {
   attachRefreshCookie,
+  attachSessionCapCookie,
   attachSessionCookie,
+  clearGuestFirstSeenCookie,
+  createSessionCapBounds,
   signRefreshToken,
+  signSessionCapToken,
   signSessionToken,
 } from "@/lib/security/jwt";
 import { hashPassword, validatePasswordStrength } from "@/lib/security/password";
@@ -113,6 +117,7 @@ export async function POST(request: NextRequest) {
       display_name: displayName,
     });
 
+    const capBounds = createSessionCapBounds(created.role);
     const sessionPayload = {
       sub: created.id,
       username: created.username,
@@ -121,10 +126,18 @@ export async function POST(request: NextRequest) {
       displayName: created.display_name,
       teamId: null,
       twoFactorVerified: false,
+      sessionStartedAt: capBounds.sessionStartedAt,
+      sessionExpiresAt: capBounds.sessionExpiresAt,
     };
-    const [token, refreshToken] = await Promise.all([
+    const [token, refreshToken, capToken] = await Promise.all([
       signSessionToken(sessionPayload),
-      signRefreshToken(sessionPayload),
+      signRefreshToken(sessionPayload, capBounds),
+      signSessionCapToken({
+        sub: created.id,
+        role: created.role,
+        sessionStartedAt: capBounds.sessionStartedAt,
+        sessionExpiresAt: capBounds.sessionExpiresAt,
+      }),
     ]);
 
     const response = NextResponse.json(
@@ -132,7 +145,9 @@ export async function POST(request: NextRequest) {
       { status: 201 }
     );
     attachSessionCookie(response, token, request.url, created.role);
-    attachRefreshCookie(response, refreshToken, request.url);
+    attachRefreshCookie(response, refreshToken, request.url, capBounds.ttlSeconds);
+    attachSessionCapCookie(response, capToken, capBounds.ttlSeconds, request.url);
+    clearGuestFirstSeenCookie(response, request.url);
     return response;
   } catch (err) {
     const message = err instanceof Error ? err.message : "Registration failed.";

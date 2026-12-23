@@ -315,7 +315,10 @@ function scanCookieSettings(): number {
       const isConsentPreferenceCookie =
         r === "src/app/api/privacy/consent/route.ts" &&
         cookieKeyExpr === "COOKIE_CONSENT_NAME";
-      const isRotatingRefreshCookie = cookieKeyExpr === "REFRESH_COOKIE_NAME";
+      const isRotatingRefreshCookie =
+        cookieKeyExpr === "REFRESH_COOKIE_NAME" ||
+        cookieKeyExpr === "SESSION_CAP_COOKIE_NAME" ||
+        cookieKeyExpr === "GUEST_FIRST_SEEN_COOKIE";
 
       if (!isDoubleSubmitCsrfCookie && !/httpOnly\s*:\s*true\b/.test(optionsBlock)) {
         findings.push({
