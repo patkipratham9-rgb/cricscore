@@ -40,11 +40,19 @@ export default defineConfig({
         process.env.NEXT_PUBLIC_SITE_URL || "https://cricscore.cricscore-live.workers.dev"
       ),
       NEXT_PUBLIC_SUPABASE_URL: bindings.text(
-        process.env.NEXT_PUBLIC_SUPABASE_URL || ""
+        process.env.NEXT_PUBLIC_SUPABASE_URL ||
+          "https://cgweuhribsxtzawywuaf.supabase.co"
       ),
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: bindings.text(
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""
-      ),
+      // Preserved across local & GitHub CI deploys without hardcoding any JWT literal in git
+      ...(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+        ? {
+            NEXT_PUBLIC_SUPABASE_ANON_KEY: bindings.text(
+              process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+            ),
+          }
+        : {
+            NEXT_PUBLIC_SUPABASE_ANON_KEY: bindings.secret(),
+          }),
       // Encrypted Worker secrets (populated via `wrangler secret put` / `--secrets-file`)
       JWT_SECRET: bindings.secret(),
       SUPABASE_SERVICE_ROLE_KEY: bindings.secret(),
