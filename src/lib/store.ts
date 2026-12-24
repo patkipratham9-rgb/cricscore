@@ -1090,13 +1090,11 @@ export async function deleteTeam(teamId: string): Promise<TeamPurgeSummary> {
   };
 }
 
-export async function recalculateStandings(): Promise<void> {
-  const [config, teams, matches] = await Promise.all([
-    getTournamentConfig(),
-    listTeams(),
-    listMatches(),
-  ]);
-
+export function applyComputedTeamStandings(
+  teams: TeamRecord[],
+  matches: MatchRecord[],
+  config: Pick<TournamentConfig, "points_per_win" | "points_per_tie">
+): TeamRecord[] {
   const completed = matches
     .filter((m) => m.status === "COMPLETED")
     .sort(
@@ -1165,8 +1163,14 @@ export async function recalculateStandings(): Promise<void> {
     }
 
     const fullBalls = m.overs_limit * 6;
-    const inn1Balls = m.innings1_wickets >= 10 ? fullBalls : Math.max(1, m.innings1_balls || fullBalls);
-    const inn2Balls = m.innings2_wickets >= 10 ? fullBalls : Math.max(1, m.innings2_balls || fullBalls);
+    const inn1Balls =
+      m.innings1_wickets >= 10
+        ? fullBalls
+        : Math.max(1, m.innings1_balls || fullBalls);
+    const inn2Balls =
+      m.innings2_wickets >= 10
+        ? fullBalls
+        : Math.max(1, m.innings2_balls || fullBalls);
 
     if (m.innings1_team_id && m.innings2_team_id) {
       const s1 = statsMap.get(m.innings1_team_id);
@@ -1185,37 +1189,75 @@ export async function recalculateStandings(): Promise<void> {
     }
   }
 
+  return teams
+    .map((t) => {
+      const s = statsMap.get(t.id);
+      if (!s) return t;
+      const nrr = calculateNetRunRate(
+        s.runsScored,
+        s.ballsFaced,
+        s.runsConceded,
+        s.ballsBowled
+      );
+      return {
+        ...t,
+        matches_played: s.played,
+        matches_won: s.won,
+        matches_lost: s.lost,
+        matches_tied: s.tied,
+        points: s.points,
+        net_run_rate: nrr,
+        runs_scored: s.runsScored,
+        overs_faced_balls: s.ballsFaced,
+        runs_conceded: s.runsConceded,
+        overs_bowled_balls: s.ballsBowled,
+        recent_form: s.form.slice(-5),
+      };
+    })
+    .sort((a, b) => {
+      if (b.points !== a.points) return b.points - a.points;
+      if (b.net_run_rate !== a.net_run_rate) {
+        return b.net_run_rate - a.net_run_rate;
+      }
+      if (b.matches_won !== a.matches_won) return b.matches_won - a.matches_won;
+      return a.name.localeCompare(b.name);
+    });
+}
+
+export async function recalculateStandings(): Promise<void> {
+  const [config, teams, matches] = await Promise.all([
+    getTournamentConfig(),
+    listTeams(),
+    listMatches(),
+  ]);
+
+  const computedTeams = applyComputedTeamStandings(teams, matches, config);
+  const computedMap = new Map(computedTeams.map((t) => [t.id, t]));
+
   const sb = getSupabaseServerClient();
   const nowIso = new Date().toISOString();
   if (sb) {
     // Batch all team standing updates in parallel (eliminating sequential N+1 updates)
     await Promise.all(
-      teams.map((t) => {
-        const s = statsMap.get(t.id)!;
-        const nrr = calculateNetRunRate(
-          s.runsScored,
-          s.ballsFaced,
-          s.runsConceded,
-          s.ballsBowled
-        );
-        return sb
+      computedTeams.map((t) =>
+        sb
           .from("teams")
           .update({
-            matches_played: s.played,
-            matches_won: s.won,
-            matches_lost: s.lost,
-            matches_tied: s.tied,
-            points: s.points,
-            net_run_rate: nrr,
-            runs_scored: s.runsScored,
-            overs_faced_balls: s.ballsFaced,
-            runs_conceded: s.runsConceded,
-            overs_bowled_balls: s.ballsBowled,
-            recent_form: s.form.slice(-5),
+            matches_played: t.matches_played,
+            matches_won: t.matches_won,
+            matches_lost: t.matches_lost,
+            matches_tied: t.matches_tied,
+            points: t.points,
+            net_run_rate: t.net_run_rate,
+            runs_scored: t.runs_scored,
+            overs_faced_balls: t.overs_faced_balls,
+            runs_conceded: t.runs_conceded,
+            overs_bowled_balls: t.overs_bowled_balls,
+            recent_form: t.recent_form,
             updated_at: nowIso,
           })
-          .eq("id", t.id);
-      })
+          .eq("id", t.id)
+      )
     );
     emitRealtimeEvent("teams", "standings_recalculated");
     return;
@@ -1224,27 +1266,10 @@ export async function recalculateStandings(): Promise<void> {
   // Local fallback: single atomic write instead of N disk writes
   const state = await loadLocalState();
   state.teams = state.teams.map((t) => {
-    const s = statsMap.get(t.id);
-    if (!s) return t;
-    const nrr = calculateNetRunRate(
-      s.runsScored,
-      s.ballsFaced,
-      s.runsConceded,
-      s.ballsBowled
-    );
+    const next = computedMap.get(t.id);
+    if (!next) return t;
     return {
-      ...t,
-      matches_played: s.played,
-      matches_won: s.won,
-      matches_lost: s.lost,
-      matches_tied: s.tied,
-      points: s.points,
-      net_run_rate: nrr,
-      runs_scored: s.runsScored,
-      overs_faced_balls: s.ballsFaced,
-      runs_conceded: s.runsConceded,
-      overs_bowled_balls: s.ballsBowled,
-      recent_form: s.form.slice(-5),
+      ...next,
       updated_at: nowIso,
     };
   });
@@ -2594,6 +2619,9 @@ export async function reopenMatch(
   });
 
   if (!updated) throw new Error("Failed to reopen match.");
+  if (match.status === "COMPLETED") {
+    await recalculateStandings();
+  }
   emitRealtimeEvent("matches", "reopened", match.id);
   try {
     await retractMatchNotifications(match.id, { includeMatchWon: true });
@@ -3831,9 +3859,11 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
     .map((m) => m.id);
   const recentBalls = await listBallEventsByMatchIds(playedMatchIds, 500);
 
+  const syncedTeams = applyComputedTeamStandings(teams, matches, config);
+
   return {
     config,
-    teams,
+    teams: syncedTeams,
     players,
     playerTournamentRecords: tournamentRecords,
     matches,
