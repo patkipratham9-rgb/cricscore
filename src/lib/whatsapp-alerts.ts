@@ -1,6 +1,5 @@
 import { formatOvers } from "@/lib/scoring";
 import { formatDateTimeIST } from "@/lib/date-ist";
-import { getSiteUrl } from "@/lib/seo";
 import type {
   MatchRecord,
   PlayerRecord,
@@ -8,12 +7,15 @@ import type {
   WhatsAppAlertConfig,
 } from "@/types";
 
+const DEFAULT_LIVE_SCOREBOARD_URL =
+  "https://cricscore.cricscore-live.workers.dev/";
+
 export function defaultWhatsAppConfig(): WhatsAppAlertConfig {
   return {
     id: 1,
     enabled: true,
     community_name: "CricScore Community",
-    public_live_url: "",
+    public_live_url: DEFAULT_LIVE_SCOREBOARD_URL,
     notify_next_match: true,
     notify_toss_result: true,
     notify_match_completed: true,
@@ -24,8 +26,8 @@ export function defaultWhatsAppConfig(): WhatsAppAlertConfig {
 
 function resolveLiveUrl(cfg: WhatsAppAlertConfig): string {
   const custom = cfg.public_live_url?.trim();
-  if (custom) return custom;
-  return `${getSiteUrl()}/dashboard`;
+  if (custom && !custom.includes("localhost:3000")) return custom;
+  return DEFAULT_LIVE_SCOREBOARD_URL;
 }
 
 function formatMatchDateTime(iso: string): string {

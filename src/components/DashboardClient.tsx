@@ -143,7 +143,10 @@ export function DashboardClient({
     () =>
       snapshot.matches.filter(
         (m) =>
-          m.status === "LIVE" || m.status === "TOSS" || m.status === "INNINGS_BREAK"
+          m.status === "LIVE" ||
+          m.status === "SUSPENDED" ||
+          m.status === "TOSS" ||
+          m.status === "INNINGS_BREAK"
       ),
     [snapshot.matches]
   );
@@ -377,6 +380,7 @@ export function DashboardClient({
               teams={snapshot.teams}
               players={snapshot.players}
               recentBalls={snapshot.recentBalls[featuredMatch.id] || []}
+              substitutions={snapshot.substitutionsByMatch?.[featuredMatch.id] || []}
               highlightTeamId={session?.teamId}
               defaultDetailsOpen={autoExpandDetails}
             />
@@ -1419,6 +1423,7 @@ export function DashboardClient({
               >
                 <option value="ALL">All Statuses</option>
                 <option value="LIVE">LIVE</option>
+                <option value="SUSPENDED">SUSPENDED (STUMPS)</option>
                 <option value="TOSS">TOSS</option>
                 <option value="UPCOMING">UPCOMING</option>
                 <option value="COMPLETED">COMPLETED</option>
@@ -1497,14 +1502,16 @@ export function DashboardClient({
                           className={`rounded-md px-2 py-0.5 text-[10px] font-black uppercase ${
                             m.status === "LIVE"
                               ? "bg-[#EA580C]/20 text-[#EA580C]"
-                              : m.status === "COMPLETED"
-                                ? "bg-[#059669]/15 text-[#059669]"
-                                : m.status === "TOSS"
-                                  ? "bg-[#EA580C]/15 text-[#EA580C]"
-                                  : "bg-[#1D4ED8]/20 text-[#1D4ED8]"
+                              : m.status === "SUSPENDED"
+                                ? "bg-amber-500/20 text-amber-800 dark:text-amber-300"
+                                : m.status === "COMPLETED"
+                                  ? "bg-[#059669]/15 text-[#059669]"
+                                  : m.status === "TOSS"
+                                    ? "bg-[#EA580C]/15 text-[#EA580C]"
+                                    : "bg-[#1D4ED8]/20 text-[#1D4ED8]"
                           }`}
                         >
-                          {m.status}
+                          {m.status === "SUSPENDED" ? "STUMPS" : m.status}
                         </span>
                       </div>
 
@@ -1562,7 +1569,18 @@ export function DashboardClient({
                     </div>
 
                     <div className="mt-4 w-full border-t border-[#E2E8F0] pt-2.5 text-[11px] text-[#64748B]">
-                      {m.result_summary ? (
+                      {m.status === "SUSPENDED" ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-amber-800 dark:text-amber-300">
+                            Match will continue tomorrow
+                          </span>
+                          <span className="shrink-0 font-mono text-[10px] font-bold text-amber-800 tabular-nums dark:text-amber-300">
+                            {m.resume_at
+                              ? formatDateTimeIST(m.resume_at, { short: true })
+                              : "Tomorrow (IST)"}
+                          </span>
+                        </div>
+                      ) : m.result_summary ? (
                         <div className="flex items-center justify-between gap-2">
                           <p className="font-semibold text-[#059669]">
                             {m.result_summary}
@@ -1577,7 +1595,7 @@ export function DashboardClient({
                             <MapPin className="h-3 w-3 shrink-0 text-[#1D4ED8]" />
                             <span className="truncate">{m.venue}</span>
                           </span>
-                          <span className="shrink-0 font-mono">
+                          <span className="shrink-0 font-mono tabular-nums">
                             {formatDateIST(dateObj)}
                           </span>
                         </div>

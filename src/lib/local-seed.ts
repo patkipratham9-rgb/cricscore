@@ -6,6 +6,7 @@ import type {
   ContactMessageRecord,
   JerseyNumberChangeRecord,
   MatchRecord,
+  MatchSubstitutionRecord,
   NotificationPreferenceRecord,
   PlayerMatchStatRecord,
   PlayerRecord,
@@ -27,6 +28,7 @@ export interface LocalDatabaseState {
   players: PlayerRecord[];
   matches: MatchRecord[];
   ball_by_ball_events: BallEventRecord[];
+  match_substitutions?: MatchSubstitutionRecord[];
   player_match_stats?: PlayerMatchStatRecord[];
   player_tournament_records?: Record<string, PlayerTournamentRecord>;
   auction_bids: AuctionBidRecord[];
@@ -123,7 +125,7 @@ export async function createInitialLocalState(): Promise<LocalDatabaseState> {
       id: 1,
       enabled: true,
       community_name: "CricScore Community",
-      public_live_url: "",
+      public_live_url: "https://cricscore.cricscore-live.workers.dev/",
       notify_next_match: true,
       notify_toss_result: true,
       notify_match_completed: true,

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/security/auth-guard";
 import { clearAuthCookies, shouldUseSecureCookie } from "@/lib/security/jwt";
-import { deleteUser, listUsers } from "@/lib/store";
+import { deleteUser } from "@/lib/store";
 import {
   createClient as createSupabaseServerClient,
   getSupabaseServerClient,
@@ -24,10 +24,22 @@ const deleteAccountSchema = z.object({
 
 export async function POST(request: NextRequest) {
   // 1. Server-side verification via supabase.auth.getUser() (via requireRole)
+  // Explicitly restrict self-service account deletion to non-admin roles.
   const guard = await requireRole(["USER", "TEAM", "CONTROLLER", "ADMIN"]);
   if ("error" in guard) return guard.error;
 
   const { session } = guard;
+
+  // Hard block deleting any ADMIN account (403 Forbidden)
+  if (session.role === "ADMIN") {
+    return NextResponse.json(
+      {
+        error:
+          "Administrator accounts cannot be deleted via self-service.",
+      },
+      { status: 403, headers: { "Cache-Control": "no-store" } }
+    );
+  }
 
   try {
     const body = await request.json();
@@ -37,23 +49,6 @@ export async function POST(request: NextRequest) {
         { error: parsed.error.issues[0]?.message || "Invalid deletion request." },
         { status: 400, headers: { "Cache-Control": "no-store" } }
       );
-    }
-
-    // Prevent locking out the platform by deleting the last active ADMIN account
-    if (session.role === "ADMIN") {
-      const allUsers = await listUsers();
-      const activeAdmins = allUsers.filter(
-        (u) => u.role === "ADMIN" && u.is_active && u.id !== session.sub
-      );
-      if (activeAdmins.length === 0) {
-        return NextResponse.json(
-          {
-            error:
-              "Cannot delete the only active administrator account. Create another Admin first.",
-          },
-          { status: 409, headers: { "Cache-Control": "no-store" } }
-        );
-      }
     }
 
     const { reason, notes } = parsed.data;

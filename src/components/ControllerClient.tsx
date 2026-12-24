@@ -5,8 +5,10 @@ import {
   Activity,
   ArrowLeftRight,
   CheckCircle2,
+  Clock,
   Coins,
   Flag,
+  HeartPulse,
   Lock,
   Play,
   RotateCcw,
@@ -30,6 +32,7 @@ import {
   OP_CTRL_MATCHES,
   OP_CTRL_TOSS,
 } from "@/lib/client-api";
+import { formatDateTimeIST } from "@/lib/date-ist";
 import {
   computeInningsPlayerStats,
   getMatchDecisionInfo,
@@ -39,6 +42,7 @@ import type {
   BallEventRecord,
   ExtraDeliveryType,
   MatchRecord,
+  MatchSubstitutionRecord,
   PlayerRecord,
   SessionPayload,
   TeamRecord,
@@ -51,6 +55,21 @@ export interface ControllerPayload {
   teams: TeamRecord[];
   players: PlayerRecord[];
   ballsByMatch: Record<string, BallEventRecord[]>;
+  substitutionsByMatch?: Record<string, MatchSubstitutionRecord[]>;
+}
+
+function getDefaultTomorrowISTInputValue(): string {
+  const tomorrowUtc = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(tomorrowUtc);
+  const year = parts.find((p) => p.type === "year")?.value || "2026";
+  const month = parts.find((p) => p.type === "month")?.value || "01";
+  const day = parts.find((p) => p.type === "day")?.value || "01";
+  return `${year}-${month}-${day}T09:30`;
 }
 
 interface ControllerClientProps {
@@ -67,8 +86,9 @@ export function ControllerClient({
   const [data, setData] = useState<ControllerPayload>(initialData);
 
   const defaultSelectedId =
-    initialData.matches.find((m) => m.status === "LIVE" || m.status === "TOSS")
-      ?.id ||
+    initialData.matches.find(
+      (m) => m.status === "LIVE" || m.status === "SUSPENDED" || m.status === "TOSS"
+    )?.id ||
     initialData.matches.find((m) => m.status === "UPCOMING")?.id ||
     initialData.matches[0]?.id ||
     "";
@@ -88,6 +108,19 @@ export function ControllerClient({
   const [showWicketPanel, setShowWicketPanel] = useState(false);
   const [wicketType, setWicketType] = useState<WicketDismissalType>("CAUGHT");
   const [nextBatterId, setNextBatterId] = useState("");
+
+  // Injured Substitution Panel state
+  const [showSubPanel, setShowSubPanel] = useState(false);
+  const [subTeamId, setSubTeamId] = useState("");
+  const [subOutPlayerId, setSubOutPlayerId] = useState("");
+  const [subInPlayerId, setSubInPlayerId] = useState("");
+  const [subReason, setSubReason] = useState("Injury");
+
+  // Stumps / Play Suspended Panel state
+  const [showStumpsPanel, setShowStumpsPanel] = useState(false);
+  const [stumpsResumeLocal, setStumpsResumeLocal] = useState(() =>
+    getDefaultTomorrowISTInputValue()
+  );
 
   // Complete Match Panel state
   const [showCompletePanel, setShowCompletePanel] = useState(false);
@@ -125,6 +158,63 @@ export function ControllerClient({
     [activeMatch, data.ballsByMatch]
   );
 
+  const activeSubstitutions = useMemo(
+    () => (activeMatch ? data.substitutionsByMatch?.[activeMatch.id] || [] : []),
+    [activeMatch, data.substitutionsByMatch]
+  );
+
+  const playerMap = useMemo(
+    () => new Map(data.players.map((p) => [p.id, p])),
+    [data.players]
+  );
+
+  const subOutIds = useMemo(
+    () => new Set(activeSubstitutions.map((s) => s.out_player_id)),
+    [activeSubstitutions]
+  );
+
+  const subInByPlayerId = useMemo(
+    () => new Map(activeSubstitutions.map((s) => [s.in_player_id, s])),
+    [activeSubstitutions]
+  );
+
+  const effectiveSubTeamId =
+    subTeamId ||
+    activeMatch?.batting_team_id ||
+    activeMatch?.team_a_id ||
+    "";
+
+  const subTeamSquad = useMemo(
+    () => data.players.filter((p) => p.team_id === effectiveSubTeamId),
+    [data.players, effectiveSubTeamId]
+  );
+
+  const eligibleOutPlayers = useMemo(() => {
+    const activeIds = new Set(
+      [
+        activeMatch?.striker_player_id,
+        activeMatch?.non_striker_player_id,
+        activeMatch?.current_bowler_id,
+      ].filter(Boolean)
+    );
+    return [...subTeamSquad]
+      .filter((p) => !subOutIds.has(p.id))
+      .sort((a, b) => {
+        const aOnField = activeIds.has(a.id) ? 0 : 1;
+        const bOnField = activeIds.has(b.id) ? 0 : 1;
+        if (aOnField !== bOnField) return aOnField - bOnField;
+        return a.name.localeCompare(b.name);
+      });
+  }, [subTeamSquad, subOutIds, activeMatch]);
+
+  const eligibleInPlayers = useMemo(
+    () =>
+      subTeamSquad.filter(
+        (p) => p.id !== subOutPlayerId && !subOutIds.has(p.id)
+      ),
+    [subTeamSquad, subOutPlayerId, subOutIds]
+  );
+
   const activeInningsStats = useMemo(
     () =>
       activeMatch
@@ -159,6 +249,7 @@ export function ControllerClient({
     () => isMatchDecided(activeMatch),
     [activeMatch]
   );
+  const isSuspended = activeMatch?.status === "SUSPENDED";
   const currentInningsBallCount = useMemo(() => {
     if (!activeMatch) return 0;
     return activeBalls.filter(
@@ -166,7 +257,7 @@ export function ControllerClient({
     ).length;
   }, [activeMatch, activeBalls]);
   const scoringDisabled =
-    busy || matchLocked || activeMatch?.status === "INNINGS_BREAK";
+    busy || matchLocked || isSuspended || activeMatch?.status === "INNINGS_BREAK";
 
   function notify(type: "ok" | "err", text: string) {
     setFeedback({ type, text });
@@ -329,11 +420,24 @@ export function ControllerClient({
           matches: prev.matches.map((m) =>
             m.id === out.match.id ? out.match : m
           ),
+          substitutionsByMatch: out.substitution
+            ? {
+                ...(prev.substitutionsByMatch || {}),
+                [out.match.id]: [
+                  ...(prev.substitutionsByMatch?.[out.match.id] || []),
+                  out.substitution as MatchSubstitutionRecord,
+                ],
+              }
+            : prev.substitutionsByMatch,
         }));
       }
       notifyLiveUpdate("matches");
       setShowCompletePanel(false);
       setShowReopenConfirm(false);
+      setShowSubPanel(false);
+      setShowStumpsPanel(false);
+      setSubOutPlayerId("");
+      setSubInPlayerId("");
       notify("ok", okMsg);
       void refreshController();
     } catch (err) {
@@ -385,12 +489,17 @@ export function ControllerClient({
       {/* Pinned Mobile Live Score Header */}
       {activeMatch &&
         (activeMatch.status === "LIVE" ||
+          activeMatch.status === "SUSPENDED" ||
           activeMatch.status === "INNINGS_BREAK") && (
           <div className="sticky top-[61px] z-30 border-b border-[#E2E8F0] bg-[#FFFFFF]/95 px-3 py-2 backdrop-blur-xl lg:hidden">
             <div className="mx-auto flex max-w-7xl items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="rounded bg-[#EA580C]/15 px-1.5 py-0.5 text-[10px] font-black uppercase text-[#EA580C]">
-                  {matchLocked ? "LOCKED" : `INN ${activeMatch.current_innings}`}
+                  {matchLocked
+                    ? "LOCKED"
+                    : isSuspended
+                      ? "STUMPS"
+                      : `INN ${activeMatch.current_innings}`}
                 </span>
                 <span className="truncate font-display text-sm font-bold text-[#0F172A]">
                   {pinnedBattingTeam?.short_code || "BAT"}
@@ -440,6 +549,11 @@ export function ControllerClient({
                 setShowWicketPanel(false);
                 setShowCompletePanel(false);
                 setShowReopenConfirm(false);
+                setShowSubPanel(false);
+                setShowStumpsPanel(false);
+                setSubTeamId("");
+                setSubOutPlayerId("");
+                setSubInPlayerId("");
               }}
               className="broadcast-input min-h-[44px] w-full text-xs font-semibold sm:w-auto sm:min-w-[260px]"
             >
@@ -487,6 +601,7 @@ export function ControllerClient({
               teams={data.teams}
               players={data.players}
               recentBalls={activeBalls}
+              substitutions={activeSubstitutions}
             />
 
             {/* STAGE 1: PRE-MATCH / TOSS STATE */}
@@ -713,8 +828,74 @@ export function ControllerClient({
               )}
             </AnimatePresence>
 
+            {/* STUMPS / PLAY SUSPENDED BANNER (Continue Tomorrow) */}
+            <AnimatePresence>
+              {isSuspended && !matchLocked && (
+                <motion.section
+                  key={`stumps-lock-${activeMatch.id}`}
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  role="status"
+                  aria-live="polite"
+                  className="broadcast-card border-2 border-amber-500/60 bg-amber-500/10 p-5 sm:p-6"
+                >
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex items-start gap-3.5">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-500/40 bg-amber-600 text-white">
+                        <Clock className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/50 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-amber-900 dark:text-amber-200">
+                            <Lock className="h-3 w-3" />
+                            Stumps · Scoring Locked
+                          </span>
+                          {activeMatch.resume_at && (
+                            <span className="rounded-md border border-amber-500/40 bg-white/70 px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-900 tabular-nums dark:bg-slate-900/70 dark:text-amber-200">
+                              Resumes{" "}
+                              {formatDateTimeIST(activeMatch.resume_at, {
+                                short: true,
+                              })}
+                            </span>
+                          )}
+                        </div>
+                        <h2 className="mt-1.5 font-display text-lg font-bold text-[#0F172A] sm:text-xl">
+                          Match will continue tomorrow
+                        </h2>
+                        <p className="mt-1 text-xs leading-relaxed text-[#334155]">
+                          Score, wickets, overs, striker, non-striker, and bowler are
+                          preserved. Click Resume Match tomorrow to unlock ball-by-ball
+                          scoring.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          handleLifecycle(
+                            { action: "RESUME_MATCH" },
+                            "Match resumed! Live scoring controls unlocked."
+                          )
+                        }
+                        className="broadcast-btn-primary min-h-[44px] min-w-[44px] bg-[#059669] text-white hover:bg-[#047857]"
+                      >
+                        <Play className="h-4 w-4" />
+                        <span>Resume Match</span>
+                      </button>
+                    </div>
+                  </div>
+                </motion.section>
+              )}
+            </AnimatePresence>
+
             {/* STAGE 2: LIVE SCORING ENGINE */}
             {(activeMatch.status === "LIVE" ||
+              activeMatch.status === "SUSPENDED" ||
               activeMatch.status === "INNINGS_BREAK" ||
               activeMatch.status === "COMPLETED") && (
               <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -754,7 +935,7 @@ export function ControllerClient({
                         Striker *
                       </label>
                       <select
-                        disabled={matchLocked}
+                        disabled={matchLocked || isSuspended}
                         value={activeMatch.striker_player_id || ""}
                         onChange={(e) =>
                           handleLifecycle(
@@ -769,8 +950,17 @@ export function ControllerClient({
                       >
                         <option value="">Select Striker</option>
                         {battingSquad.map((p) => (
-                          <option key={p.id} value={p.id}>
+                          <option
+                            key={p.id}
+                            value={p.id}
+                            disabled={subOutIds.has(p.id)}
+                          >
                             {p.name} ({activeInningsStats?.batting[p.id]?.runs ?? 0}R)
+                            {subOutIds.has(p.id)
+                              ? " [Injured · Subbed Out]"
+                              : subInByPlayerId.has(p.id)
+                                ? " [Sub]"
+                                : ""}
                           </option>
                         ))}
                       </select>
@@ -781,7 +971,7 @@ export function ControllerClient({
                         Non-Striker
                       </label>
                       <select
-                        disabled={matchLocked}
+                        disabled={matchLocked || isSuspended}
                         value={activeMatch.non_striker_player_id || ""}
                         onChange={(e) =>
                           handleLifecycle(
@@ -796,8 +986,17 @@ export function ControllerClient({
                       >
                         <option value="">Select Non-Striker</option>
                         {battingSquad.map((p) => (
-                          <option key={p.id} value={p.id}>
+                          <option
+                            key={p.id}
+                            value={p.id}
+                            disabled={subOutIds.has(p.id)}
+                          >
                             {p.name} ({activeInningsStats?.batting[p.id]?.runs ?? 0}R)
+                            {subOutIds.has(p.id)
+                              ? " [Injured · Subbed Out]"
+                              : subInByPlayerId.has(p.id)
+                                ? " [Sub]"
+                                : ""}
                           </option>
                         ))}
                       </select>
@@ -808,7 +1007,7 @@ export function ControllerClient({
                         Current Bowler
                       </label>
                       <select
-                        disabled={matchLocked}
+                        disabled={matchLocked || isSuspended}
                         value={activeMatch.current_bowler_id || ""}
                         onChange={(e) =>
                           handleLifecycle(
@@ -823,8 +1022,17 @@ export function ControllerClient({
                       >
                         <option value="">Select Bowler</option>
                         {bowlingSquad.map((p) => (
-                          <option key={p.id} value={p.id}>
+                          <option
+                            key={p.id}
+                            value={p.id}
+                            disabled={subOutIds.has(p.id)}
+                          >
                             {p.name} ({activeInningsStats?.bowling[p.id]?.wickets ?? 0}W)
+                            {subOutIds.has(p.id)
+                              ? " [Injured · Subbed Out]"
+                              : subInByPlayerId.has(p.id)
+                                ? " [Sub]"
+                                : ""}
                           </option>
                         ))}
                       </select>
@@ -1012,6 +1220,261 @@ export function ControllerClient({
                     </div>
                   )}
 
+                  {/* MATCH STATE ACTIONS: INJURED SUB & PLAY SUSPENDED (STUMPS) */}
+                  {activeMatch.status === "LIVE" && !matchLocked && (
+                    <div className="border-t border-[#E2E8F0] pt-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-black uppercase tracking-wider text-[#334155]">
+                          Match State · Injury Sub &amp; Stumps
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              setShowSubPanel((v) => !v);
+                              setShowStumpsPanel(false);
+                              if (!subTeamId && activeMatch.batting_team_id) {
+                                setSubTeamId(activeMatch.batting_team_id);
+                              }
+                            }}
+                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-amber-500/55 bg-amber-500/12 px-3.5 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-500/20 disabled:opacity-40 dark:text-amber-200"
+                          >
+                            <HeartPulse className="h-4 w-4 shrink-0" />
+                            <span>Mark Injured &amp; Substitute</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              setShowStumpsPanel((v) => !v);
+                              setShowSubPanel(false);
+                              setStumpsResumeLocal(
+                                getDefaultTomorrowISTInputValue()
+                              );
+                            }}
+                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-amber-500/55 bg-amber-500/12 px-3.5 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-500/20 disabled:opacity-40 dark:text-amber-200"
+                          >
+                            <Clock className="h-4 w-4 shrink-0" />
+                            <span>Play Suspended — Continue Tomorrow</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {showSubPanel && (
+                        <div className="rounded-xl border border-amber-500/45 bg-amber-500/10 p-4 space-y-3">
+                          <p className="text-xs font-black uppercase tracking-wider text-amber-900 dark:text-amber-200">
+                            Injured Player Substitution (Preserves Existing Stats)
+                          </p>
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1 block text-[11px] font-semibold text-[#334155]">
+                                Squad / Team
+                              </label>
+                              <select
+                                value={effectiveSubTeamId}
+                                onChange={(e) => {
+                                  setSubTeamId(e.target.value);
+                                  setSubOutPlayerId("");
+                                  setSubInPlayerId("");
+                                }}
+                                className="broadcast-input min-h-[44px] text-xs"
+                              >
+                                <option value={activeMatch.team_a_id}>
+                                  {teamMap.get(activeMatch.team_a_id)?.name || "Team A"}
+                                </option>
+                                <option value={activeMatch.team_b_id}>
+                                  {teamMap.get(activeMatch.team_b_id)?.name || "Team B"}
+                                </option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[11px] font-semibold text-[#334155]">
+                                Reason
+                              </label>
+                              <div className="flex flex-wrap gap-1.5">
+                                {["Injury", "Concussion Sub", "External Blow"].map(
+                                  (preset) => (
+                                    <button
+                                      key={preset}
+                                      type="button"
+                                      onClick={() => setSubReason(preset)}
+                                      className={`min-h-[36px] rounded-lg border px-2.5 text-[11px] font-bold transition ${
+                                        subReason === preset
+                                          ? "border-amber-600 bg-amber-600 text-white"
+                                          : "border-[#E2E8F0] bg-[#FFFFFF] text-[#334155]"
+                                      }`}
+                                    >
+                                      {preset}
+                                    </button>
+                                  )
+                                )}
+                              </div>
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[11px] font-semibold text-[#334155]">
+                                Injured Player (Subbed Out)
+                              </label>
+                              <select
+                                value={subOutPlayerId}
+                                onChange={(e) => {
+                                  setSubOutPlayerId(e.target.value);
+                                  if (subInPlayerId === e.target.value) {
+                                    setSubInPlayerId("");
+                                  }
+                                }}
+                                className="broadcast-input min-h-[44px] text-xs"
+                              >
+                                <option value="">Select Injured Player</option>
+                                {eligibleOutPlayers.map((p) => {
+                                  const activeRole =
+                                    p.id === activeMatch.striker_player_id
+                                      ? " · Striker"
+                                      : p.id === activeMatch.non_striker_player_id
+                                        ? " · Non-Striker"
+                                        : p.id === activeMatch.current_bowler_id
+                                          ? " · Bowler"
+                                          : "";
+                                  return (
+                                    <option key={p.id} value={p.id}>
+                                      {p.name} ({p.role.replace("_", " ")}
+                                      {activeRole})
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[11px] font-semibold text-[#334155]">
+                                Eligible Substitute (Subbed In)
+                              </label>
+                              <select
+                                value={subInPlayerId}
+                                onChange={(e) => setSubInPlayerId(e.target.value)}
+                                className="broadcast-input min-h-[44px] text-xs"
+                              >
+                                <option value="">Select Substitute Player</option>
+                                {eligibleInPlayers.map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    {p.name} ({p.role.replace("_", " ")})
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] font-semibold text-[#334155]">
+                              Custom Reason Note
+                            </label>
+                            <input
+                              value={subReason}
+                              onChange={(e) => setSubReason(e.target.value)}
+                              maxLength={80}
+                              placeholder="e.g. Injury, Concussion Sub"
+                              className="broadcast-input min-h-[44px] text-xs"
+                            />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={
+                                busy ||
+                                !effectiveSubTeamId ||
+                                !subOutPlayerId ||
+                                !subInPlayerId
+                              }
+                              onClick={() =>
+                                handleLifecycle(
+                                  {
+                                    action: "SUBSTITUTE_PLAYER",
+                                    teamId: effectiveSubTeamId,
+                                    outPlayerId: subOutPlayerId,
+                                    inPlayerId: subInPlayerId,
+                                    reason: subReason.trim() || "Injury",
+                                  },
+                                  `Substitution recorded: ${
+                                    playerMap.get(subInPlayerId)?.name || "Substitute"
+                                  } replaces ${
+                                    playerMap.get(subOutPlayerId)?.name || "Injured Player"
+                                  }.`
+                                )
+                              }
+                              className="broadcast-btn-primary min-h-[44px] min-w-[44px] bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-40"
+                            >
+                              <HeartPulse className="h-4 w-4" />
+                              <span>Confirm Substitution</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowSubPanel(false)}
+                              className="broadcast-btn-secondary min-h-[44px] min-w-[44px] text-xs"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {showStumpsPanel && (
+                        <div className="rounded-xl border border-amber-500/45 bg-amber-500/10 p-4 space-y-3">
+                          <p className="text-xs font-black uppercase tracking-wider text-amber-900 dark:text-amber-200">
+                            Suspend Play (Stumps — Continue Tomorrow)
+                          </p>
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1 block text-[11px] font-semibold text-[#334155]">
+                                Resume Date &amp; Time (IST · Asia/Kolkata)
+                              </label>
+                              <input
+                                type="datetime-local"
+                                value={stumpsResumeLocal}
+                                onChange={(e) =>
+                                  setStumpsResumeLocal(e.target.value)
+                                }
+                                className="broadcast-input min-h-[44px] font-mono text-xs tabular-nums"
+                              />
+                            </div>
+                            <div className="flex items-end">
+                              <p className="text-xs text-[#334155]">
+                                Locks ball-by-ball scoring without deciding the match.
+                                Resume tomorrow from exact saved score &amp; crease state.
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => {
+                                const resumeIso = stumpsResumeLocal
+                                  ? `${stumpsResumeLocal}:00+05:30`
+                                  : null;
+                                void handleLifecycle(
+                                  {
+                                    action: "SUSPEND_MATCH",
+                                    resumeAt: resumeIso,
+                                  },
+                                  "Play suspended (Stumps). Match will continue tomorrow."
+                                );
+                              }}
+                              className="broadcast-btn-primary min-h-[44px] min-w-[44px] bg-amber-600 text-white hover:bg-amber-700"
+                            >
+                              <Clock className="h-4 w-4" />
+                              <span>Confirm Stumps (Suspend Play)</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowStumpsPanel(false)}
+                              className="broadcast-btn-secondary min-h-[44px] min-w-[44px] text-xs"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* STAGE 3: INNINGS SWITCH & MATCH COMPLETION */}
                   <div className="border-t border-[#E2E8F0] pt-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1139,6 +1602,35 @@ export function ControllerClient({
                       Ball-by-Ball Feed
                     </h3>
                   </div>
+
+                  {activeSubstitutions.length > 0 && (
+                    <div className="mt-3 space-y-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-amber-900 dark:text-amber-200">
+                        Recorded Substitutions ({activeSubstitutions.length})
+                      </p>
+                      {activeSubstitutions.map((s) => (
+                        <div
+                          key={s.id}
+                          className="rounded-lg border border-amber-500/30 bg-white/80 px-2.5 py-1.5 text-[11px] dark:bg-slate-900/70"
+                        >
+                          <div className="flex items-center justify-between gap-2 font-mono text-[10px] font-bold text-amber-800 tabular-nums dark:text-amber-300">
+                            <span>
+                              {teamMap.get(s.team_id)?.short_code || "SUB"} ·{" "}
+                              {s.over_ball} ov
+                            </span>
+                            <span>{s.reason}</span>
+                          </div>
+                          <p className="mt-0.5 text-[#0F172A] dark:text-slate-100">
+                            <strong>
+                              {playerMap.get(s.in_player_id)?.name || "Sub"}
+                            </strong>{" "}
+                            (Sub for{" "}
+                            {playerMap.get(s.out_player_id)?.name || "Injured"})
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   <div className="mt-3 max-h-[500px] space-y-2 overflow-y-auto pr-1">
                     {activeBalls.length === 0 ? (

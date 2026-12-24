@@ -16,6 +16,7 @@ export type MatchStatus =
   | "TOSS"
   | "LIVE"
   | "INNINGS_BREAK"
+  | "SUSPENDED"
   | "COMPLETED"
   | "ABANDONED";
 
@@ -203,8 +204,21 @@ export interface MatchRecord {
   result_summary: string;
   player_of_match_id: string | null;
   is_super_over?: boolean;
+  resume_at?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface MatchSubstitutionRecord {
+  id: string;
+  match_id: string;
+  team_id: string;
+  out_player_id: string;
+  in_player_id: string;
+  reason: string;
+  over_ball: string;
+  created_by: string | null;
+  created_at: string;
 }
 
 export interface BallEventRecord {
@@ -262,7 +276,10 @@ export type NotificationCategory = "SCHEDULE" | "MOMENT" | "AUCTION";
 export type NotificationEventType =
   | "MATCH_SCHEDULED"
   | "MATCH_REMINDER"
+  | "MATCH_SUSPENDED"
+  | "MATCH_RESUMED"
   | "TOSS_RESULT"
+  | "PLAYER_SUBSTITUTION"
   | "WICKET"
   | "MILESTONE_50"
   | "MILESTONE_100"
@@ -406,6 +423,7 @@ export interface DashboardSnapshot {
   playerTournamentRecords?: Record<string, PlayerTournamentRecord>;
   matches: MatchRecord[];
   recentBalls: Record<string, BallEventRecord[]>;
+  substitutionsByMatch?: Record<string, MatchSubstitutionRecord[]>;
   auctionBids: AuctionBidRecord[];
   dataMode: "supabase" | "local-fallback";
 }

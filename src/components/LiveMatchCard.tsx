@@ -6,7 +6,9 @@ import {
   BarChart3,
   ChevronDown,
   ChevronUp,
+  Clock,
   MapPin,
+  RefreshCw,
   Sparkles,
   Trophy,
 } from "lucide-react";
@@ -18,7 +20,14 @@ import { MatchDetailsPanel } from "@/components/MatchDetailsPanel";
 import { AnimatedMetricValue } from "@/components/MotionPrimitives";
 import { TeamLogo } from "@/components/TeamLogo";
 import { playNoBallSiren, stopActiveSiren } from "@/lib/audio/siren";
-import type { BallEventRecord, MatchRecord, PlayerRecord, TeamRecord } from "@/types";
+import { formatDateTimeIST } from "@/lib/date-ist";
+import type {
+  BallEventRecord,
+  MatchRecord,
+  MatchSubstitutionRecord,
+  PlayerRecord,
+  TeamRecord,
+} from "@/types";
 import {
   calculateRequiredRunRate,
   calculateRunRate,
@@ -31,6 +40,7 @@ interface LiveMatchCardProps {
   teams: TeamRecord[];
   players: PlayerRecord[];
   recentBalls: BallEventRecord[];
+  substitutions?: MatchSubstitutionRecord[];
   highlightTeamId?: string | null;
   teamAccentColor?: string | null;
   compact?: boolean;
@@ -42,6 +52,7 @@ export function LiveMatchCard({
   teams,
   players,
   recentBalls,
+  substitutions = [],
   highlightTeamId,
   teamAccentColor,
   compact = false,
@@ -60,6 +71,8 @@ export function LiveMatchCard({
 
   const teamMap = new Map(teams.map((t) => [t.id, t]));
   const playerMap = new Map(players.map((p) => [p.id, p]));
+  const subInByPlayerId = new Map(substitutions.map((s) => [s.in_player_id, s]));
+  const isSuspended = match.status === "SUSPENDED";
 
   const teamA = teamMap.get(match.team_a_id);
   const teamB = teamMap.get(match.team_b_id);
@@ -335,6 +348,8 @@ export function LiveMatchCard({
 
   const statusBadgeStyle: Record<string, string> = {
     LIVE: "border-[#F97316]/80 bg-[#F97316]/20 text-[#F97316] shadow-glow-orange",
+    SUSPENDED:
+      "border-amber-500/70 bg-amber-500/15 text-amber-800 dark:text-amber-300",
     TOSS: "border-[#EA580C]/60 bg-[#EA580C]/15 text-[#EA580C]",
     INNINGS_BREAK: "border-[#1D4ED8]/60 bg-[#1D4ED8]/20 text-[#1D4ED8]",
     COMPLETED: "border-[#10B981]/60 bg-[#10B981]/15 text-[#10B981]",
@@ -422,7 +437,7 @@ export function LiveMatchCard({
             {match.status === "LIVE" && (
               <span className="h-2 w-2 animate-ping rounded-full bg-[#EA580C]" />
             )}
-            {match.status.replace("_", " ")}
+            {isSuspended ? "STUMPS · TOMORROW" : match.status.replace("_", " ")}
           </span>
           <span className="font-display text-xs font-bold uppercase tracking-wider text-[#0F172A]">
             {match.title}
@@ -434,6 +449,24 @@ export function LiveMatchCard({
           <span>{match.venue}</span>
         </div>
       </div>
+
+      {/* Stumps / Play Suspended Banner */}
+      {isSuspended && (
+        <div
+          role="status"
+          className="mt-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-amber-500/50 bg-amber-500/12 px-4 py-3 text-xs"
+        >
+          <div className="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-200">
+            <Clock className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>Match will continue tomorrow</span>
+          </div>
+          {match.resume_at && (
+            <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[11px] font-bold text-amber-900 tabular-nums dark:text-amber-200">
+              Resumes {formatDateTimeIST(match.resume_at, { short: true })}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Main Broadcast Scoreboard */}
       <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-center">
@@ -636,22 +669,37 @@ export function LiveMatchCard({
                 At the Crease (Inn {match.current_innings})
               </p>
               <div className="mt-2 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-[#0F172A]">
-                    {striker ? `${striker.name} *` : "Awaiting Striker"}
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="flex flex-wrap items-center gap-1.5 font-bold text-[#0F172A]">
+                    <span>{striker ? `${striker.name} *` : "Awaiting Striker"}</span>
+                    {striker && subInByPlayerId.has(striker.id) && (
+                      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-black text-amber-800 dark:text-amber-300">
+                        Sub for{" "}
+                        {playerMap.get(subInByPlayerId.get(striker.id)!.out_player_id)
+                          ?.name || "Injured"}
+                      </span>
+                    )}
                   </span>
                   {striker && (
-                    <span className="font-mono font-bold text-[#059669] tabular-nums">
+                    <span className="shrink-0 font-mono font-bold text-[#059669] tabular-nums">
                       {strikerStat?.runs ?? 0} ({strikerStat?.balls ?? 0})
                     </span>
                   )}
                 </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-[#334155]">
-                    {nonStriker ? nonStriker.name : "Awaiting Non-Striker"}
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="flex flex-wrap items-center gap-1.5 font-medium text-[#334155]">
+                    <span>{nonStriker ? nonStriker.name : "Awaiting Non-Striker"}</span>
+                    {nonStriker && subInByPlayerId.has(nonStriker.id) && (
+                      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-black text-amber-800 dark:text-amber-300">
+                        Sub for{" "}
+                        {playerMap.get(
+                          subInByPlayerId.get(nonStriker.id)!.out_player_id
+                        )?.name || "Injured"}
+                      </span>
+                    )}
                   </span>
                   {nonStriker && (
-                    <span className="font-mono text-[#64748B] tabular-nums">
+                    <span className="shrink-0 font-mono text-[#64748B] tabular-nums">
                       {nonStrikerStat?.runs ?? 0} ({nonStrikerStat?.balls ?? 0})
                     </span>
                   )}
@@ -664,8 +712,15 @@ export function LiveMatchCard({
                 Current Bowler (Inn {match.current_innings})
               </p>
               <div className="mt-2">
-                <p className="text-xs font-bold text-[#0F172A]">
-                  {bowler ? bowler.name : "Awaiting Bowler"}
+                <p className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-[#0F172A]">
+                  <span>{bowler ? bowler.name : "Awaiting Bowler"}</span>
+                  {bowler && subInByPlayerId.has(bowler.id) && (
+                    <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-black text-amber-800 dark:text-amber-300">
+                      Sub for{" "}
+                      {playerMap.get(subInByPlayerId.get(bowler.id)!.out_player_id)
+                        ?.name || "Injured"}
+                    </span>
+                  )}
                 </p>
                 {bowler && (
                   <p className="mt-1 font-mono text-xs text-[#0F172A] tabular-nums">
@@ -846,6 +901,35 @@ export function LiveMatchCard({
         </div>
       )}
 
+      {/* Active Match Substitutions Strip */}
+      {!compact && substitutions.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-black uppercase tracking-wider text-amber-800 dark:text-amber-300">
+            <RefreshCw className="h-3.5 w-3.5" />
+            Substitutions:
+          </span>
+          {substitutions.map((s) => {
+            const outP = playerMap.get(s.out_player_id);
+            const inP = playerMap.get(s.in_player_id);
+            const t = teamMap.get(s.team_id);
+            return (
+              <span
+                key={s.id}
+                className="inline-flex flex-wrap items-center gap-1 rounded-md border border-amber-500/35 bg-white/80 px-2 py-1 text-[11px] font-semibold text-[#0F172A] dark:bg-slate-900/70 dark:text-slate-100"
+              >
+                <span className="font-mono text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                  {t?.short_code || "SUB"} · {s.over_ball} ov
+                </span>
+                <span>
+                  <strong>{inP?.name || "Sub"}</strong> (Sub for{" "}
+                  {outP?.name || "Injured"}) · {s.reason}
+                </span>
+              </span>
+            );
+          })}
+        </div>
+      )}
+
       {/* Expandable Live Match Details Trigger */}
       {!compact && (
         <div className="mt-4 flex items-center justify-between border-t border-[#E2E8F0] pt-3.5">
@@ -879,6 +963,7 @@ export function LiveMatchCard({
           teams={teams}
           players={players}
           recentBalls={recentBalls}
+          substitutions={substitutions}
         />
       )}
     </div>

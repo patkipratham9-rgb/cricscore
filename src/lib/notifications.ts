@@ -9,6 +9,7 @@ import {
 import type {
   BallEventRecord,
   MatchRecord,
+  MatchSubstitutionRecord,
   NotificationCategory,
   NotificationEventType,
   NotificationPreferenceRecord,
@@ -484,4 +485,72 @@ export function buildAuctionOutcomeEvents(params: {
   }
 
   return events;
+}
+
+export function buildPlayerSubstitutionEvent(params: {
+  match: MatchRecord;
+  sub: MatchSubstitutionRecord;
+  team?: TeamRecord | null;
+  outPlayer?: PlayerRecord | null;
+  inPlayer?: PlayerRecord | null;
+  teamA?: TeamRecord | null;
+  teamB?: TeamRecord | null;
+}): NotificationDraftEvent {
+  const { match, sub, team, outPlayer, inPlayer, teamA, teamB } = params;
+  const matchup = `${teamA?.short_code || "T1"} vs ${teamB?.short_code || "T2"}`;
+  const outName = outPlayer?.name || "Injured Player";
+  const inName = inPlayer?.name || "Substitute";
+  const teamLabel = team?.short_code || team?.name || "Squad";
+  return {
+    category: "MOMENT",
+    event_type: "PLAYER_SUBSTITUTION",
+    title: `Substitution (${matchup}): ${inName} replaces ${outName}`,
+    body: `${teamLabel} sub at ${sub.over_ball} ov (${sub.reason}): ${inName} replaces ${outName} (Injured).`,
+    href: "/dashboard",
+    match_id: match.id,
+    team_ids: [match.team_a_id, match.team_b_id],
+    player_id: sub.in_player_id,
+    idempotency_key: `${match.id}:sub:${sub.id}`,
+  };
+}
+
+export function buildMatchSuspendedEvent(params: {
+  match: MatchRecord;
+  teamA?: TeamRecord | null;
+  teamB?: TeamRecord | null;
+}): NotificationDraftEvent {
+  const { match, teamA, teamB } = params;
+  const matchup = `${teamA?.short_code || "T1"} vs ${teamB?.short_code || "T2"}`;
+  const resumeLabel = match.resume_at
+    ? formatDateTimeIST(match.resume_at, { short: true })
+    : "tomorrow (IST)";
+  return {
+    category: "SCHEDULE",
+    event_type: "MATCH_SUSPENDED",
+    title: `Stumps (${matchup}): Match will continue tomorrow`,
+    body: `Play suspended in ${match.title}. Scheduled to resume ${resumeLabel}.`,
+    href: "/dashboard",
+    match_id: match.id,
+    team_ids: [match.team_a_id, match.team_b_id],
+    idempotency_key: `${match.id}:suspended:${match.resume_at || "tomorrow"}`,
+  };
+}
+
+export function buildMatchResumedEvent(params: {
+  match: MatchRecord;
+  teamA?: TeamRecord | null;
+  teamB?: TeamRecord | null;
+}): NotificationDraftEvent {
+  const { match, teamA, teamB } = params;
+  const matchup = `${teamA?.short_code || "T1"} vs ${teamB?.short_code || "T2"}`;
+  return {
+    category: "SCHEDULE",
+    event_type: "MATCH_RESUMED",
+    title: `Play Resumed (${matchup}): Live scoring is back!`,
+    body: `${match.title} has resumed live from the saved score at ${match.venue}.`,
+    href: "/dashboard",
+    match_id: match.id,
+    team_ids: [match.team_a_id, match.team_b_id],
+    idempotency_key: `${match.id}:resumed:${match.updated_at.slice(0, 16)}`,
+  };
 }

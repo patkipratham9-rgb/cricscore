@@ -5,7 +5,11 @@ import { requireRole } from "@/lib/security/auth-guard";
 import {
   completeMatchAndSyncRecords,
   getMatchById,
+  MatchDecidedError,
   reopenMatch,
+  resumeSuspendedMatch,
+  substituteInjuredPlayer,
+  suspendMatchForTomorrow,
   switchToSecondInnings,
   updateMatch,
 } from "@/lib/store";
@@ -26,6 +30,20 @@ const lifecycleSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("REOPEN_MATCH"),
     superOver: z.boolean().optional(),
+  }),
+  z.object({
+    action: z.literal("SUBSTITUTE_PLAYER"),
+    teamId: z.string().uuid(),
+    outPlayerId: z.string().uuid(),
+    inPlayerId: z.string().uuid(),
+    reason: z.string().trim().min(2).max(120).optional(),
+  }),
+  z.object({
+    action: z.literal("SUSPEND_MATCH"),
+    resumeAt: z.string().max(64).nullable().optional(),
+  }),
+  z.object({
+    action: z.literal("RESUME_MATCH"),
   }),
   z.object({
     action: z.literal("COMPLETE_MATCH"),
@@ -74,6 +92,28 @@ export async function POST(
       });
       return NextResponse.json({ match: updated });
     }
+    if (data.action === "SUBSTITUTE_PLAYER") {
+      const result = await substituteInjuredPlayer({
+        matchId: id,
+        teamId: data.teamId,
+        outPlayerId: data.outPlayerId,
+        inPlayerId: data.inPlayerId,
+        reason: data.reason,
+        actorUserId: guard.session.sub,
+      });
+      return NextResponse.json(result);
+    }
+    if (data.action === "SUSPEND_MATCH") {
+      const updated = await suspendMatchForTomorrow({
+        matchId: id,
+        resumeAt: data.resumeAt,
+      });
+      return NextResponse.json({ match: updated });
+    }
+    if (data.action === "RESUME_MATCH") {
+      const updated = await resumeSuspendedMatch(id);
+      return NextResponse.json({ match: updated });
+    }
     if (data.action === "SWAP_STRIKE") {
       if (isMatchDecided(match)) {
         return NextResponse.json(
@@ -117,6 +157,12 @@ export async function POST(
     });
     return NextResponse.json({ match: completed });
   } catch (err) {
+    if (err instanceof MatchDecidedError) {
+      return NextResponse.json(
+        { error: err.message, code: err.code },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Lifecycle action failed." },
       { status: 400 }

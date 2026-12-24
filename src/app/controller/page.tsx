@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import {
-  ControllerClient,
-  type ControllerPayload,
-} from "@/components/ControllerClient";
+import { ControllerClient } from "@/components/ControllerClient";
 import { buildCanonicalUrl } from "@/lib/seo";
 import { getServerSession } from "@/lib/security/auth-guard";
 import {
   getTournamentConfig,
   listBallEventsByMatchIds,
   listMatches,
+  listMatchSubstitutionsByMatchIds,
   listPlayers,
   listTeams,
 } from "@/lib/store";
@@ -50,12 +48,12 @@ export default async function ControllerPage() {
       ? allMatches
       : allMatches.filter((m) => m.controller_user_id === session.sub);
 
-  // Single batched .in() query eliminates N+1 per-match ball fetches
-  const ballsByMatch: ControllerPayload["ballsByMatch"] =
-    await listBallEventsByMatchIds(
-      assignedMatches.map((m) => m.id),
-      300
-    );
+  // Batched .in() queries eliminate N+1 per-match fetches
+  const assignedIds = assignedMatches.map((m) => m.id);
+  const [ballsByMatch, substitutionsByMatch] = await Promise.all([
+    listBallEventsByMatchIds(assignedIds, 300),
+    listMatchSubstitutionsByMatchIds(assignedIds),
+  ]);
 
   const safeTeams = teams.map((t) => ({
     ...t,
@@ -79,6 +77,7 @@ export default async function ControllerPage() {
         teams: safeTeams,
         players: safePlayers,
         ballsByMatch,
+        substitutionsByMatch,
       }}
     />
   );

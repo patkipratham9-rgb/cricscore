@@ -16,13 +16,20 @@ import {
   formatOvers,
 } from "@/lib/scoring";
 import { MotionTabContent, MotionTabPill } from "@/components/MotionPrimitives";
-import type { BallEventRecord, MatchRecord, PlayerRecord, TeamRecord } from "@/types";
+import type {
+  BallEventRecord,
+  MatchRecord,
+  MatchSubstitutionRecord,
+  PlayerRecord,
+  TeamRecord,
+} from "@/types";
 
 interface MatchDetailsPanelProps {
   match: MatchRecord;
   teams: TeamRecord[];
   players: PlayerRecord[];
   recentBalls: BallEventRecord[];
+  substitutions?: MatchSubstitutionRecord[];
 }
 
 interface OverPoint {
@@ -154,6 +161,7 @@ export function MatchDetailsPanel({
   teams,
   players,
   recentBalls,
+  substitutions = [],
 }: MatchDetailsPanelProps) {
   const [activeTab, setActiveTab] = useState<"scoreboard" | "teams" | "graph">(
     "scoreboard"
@@ -167,6 +175,18 @@ export function MatchDetailsPanel({
   const teamMap = useMemo(
     () => new Map(teams.map((t) => [t.id, t])),
     [teams]
+  );
+  const playerMap = useMemo(
+    () => new Map(players.map((p) => [p.id, p])),
+    [players]
+  );
+  const subOutByPlayerId = useMemo(
+    () => new Map(substitutions.map((s) => [s.out_player_id, s])),
+    [substitutions]
+  );
+  const subInByPlayerId = useMemo(
+    () => new Map(substitutions.map((s) => [s.in_player_id, s])),
+    [substitutions]
   );
 
   const teamA = teamMap.get(match.team_a_id);
@@ -465,11 +485,24 @@ export function MatchDetailsPanel({
                           className={`hover:bg-[#EEF2F7] ${batted ? "" : "opacity-60"}`}
                         >
                           <td className="py-2 pr-2">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span className="font-bold text-[#0F172A]">
                                 {p.name}
                                 {isStriker ? " *" : ""}
                               </span>
+                              {subOutByPlayerId.has(p.id) && (
+                                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-800 dark:text-amber-300">
+                                  Injured (Subbed Out)
+                                </span>
+                              )}
+                              {subInByPlayerId.has(p.id) && (
+                                <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-black text-sky-800 dark:text-sky-300">
+                                  Sub for{" "}
+                                  {playerMap.get(
+                                    subInByPlayerId.get(p.id)!.out_player_id
+                                  )?.name || "Injured Player"}
+                                </span>
+                              )}
                               {(isStriker || isNonStriker) && (
                                 <span className="rounded bg-[#059669]/20 px-1.5 py-0.5 text-[9px] font-black text-[#059669]">
                                   {isStriker ? "STRIKER" : "CREASE"}
@@ -575,15 +608,30 @@ export function MatchDetailsPanel({
                           return (
                             <tr key={p.id} className="hover:bg-[#EEF2F7]">
                               <td className="py-2 pr-2">
-                                <span className="font-bold text-[#0F172A]">
-                                  {p.name}
-                                  {isCurrent ? " •" : ""}
-                                </span>
-                                {isCurrent && (
-                                  <span className="ml-1.5 rounded bg-[#EA580C]/20 px-1.5 py-0.5 text-[9px] font-black text-[#EA580C]">
-                                    BOWLING
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-bold text-[#0F172A]">
+                                    {p.name}
+                                    {isCurrent ? " •" : ""}
                                   </span>
-                                )}
+                                  {subOutByPlayerId.has(p.id) && (
+                                    <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-800 dark:text-amber-300">
+                                      Injured (Subbed Out)
+                                    </span>
+                                  )}
+                                  {subInByPlayerId.has(p.id) && (
+                                    <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-black text-sky-800 dark:text-sky-300">
+                                      Sub for{" "}
+                                      {playerMap.get(
+                                        subInByPlayerId.get(p.id)!.out_player_id
+                                      )?.name || "Injured Player"}
+                                    </span>
+                                  )}
+                                  {isCurrent && (
+                                    <span className="rounded bg-[#EA580C]/20 px-1.5 py-0.5 text-[9px] font-black text-[#EA580C]">
+                                      BOWLING
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td className="px-2 py-2 text-right font-mono text-[#0F172A] tabular-nums">
                                 {formatOvers(legalBalls)}
@@ -694,11 +742,24 @@ export function MatchDetailsPanel({
                           #{p.jersey_number ?? "--"}
                         </span>
                         <div className="min-w-0">
-                          <p className="flex items-center gap-1.5 truncate font-bold text-[#0F172A]">
+                          <p className="flex flex-wrap items-center gap-1.5 font-bold text-[#0F172A]">
                             <span className="truncate">{p.name}</span>
                             {p.is_captain && (
                               <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#1D4ED8] px-1.5 py-0.5 text-[9px] font-black text-white">
                                 <Crown className="h-2.5 w-2.5" />C
+                              </span>
+                            )}
+                            {subOutByPlayerId.has(p.id) && (
+                              <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-800 dark:text-amber-300">
+                                Injured (Subbed Out)
+                              </span>
+                            )}
+                            {subInByPlayerId.has(p.id) && (
+                              <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-black text-sky-800 dark:text-sky-300">
+                                Sub for{" "}
+                                {playerMap.get(
+                                  subInByPlayerId.get(p.id)!.out_player_id
+                                )?.name || "Injured Player"}
                               </span>
                             )}
                           </p>

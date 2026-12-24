@@ -2,7 +2,9 @@ export const SITE_NAME = "CricScore";
 export const SITE_TAGLINE = "Live Tournament, Broadcast Scoring & Franchise Auction";
 
 export function getSiteUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  const raw =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "https://cricscore.cricscore-live.workers.dev";
   return raw.replace(/\/+$/, "");
 }
 

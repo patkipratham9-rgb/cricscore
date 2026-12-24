@@ -11,6 +11,7 @@ import type {
   JerseyNumberChangeRecord,
   MatchRecord,
   MatchStatus,
+  MatchSubstitutionRecord,
   NotificationPreferenceRecord,
   PlayerRecord,
   PlayerRole,
@@ -46,8 +47,11 @@ import {
   buildAuctionLotLiveEvents,
   buildAuctionOutcomeEvents,
   buildMatchReminderEvent,
+  buildMatchResumedEvent,
   buildMatchScheduledEvent,
+  buildMatchSuspendedEvent,
   buildNotificationIdempotencyKey,
+  buildPlayerSubstitutionEvent,
   buildTossNotificationEvent,
   createDefaultNotificationPreferences,
   detectExcitingMomentEvents,
@@ -2631,6 +2635,217 @@ export async function reopenMatch(
   return updated;
 }
 
+export async function listMatchSubstitutionsByMatchIds(
+  matchIds: string[]
+): Promise<Record<string, MatchSubstitutionRecord[]>> {
+  const uniqueIds = Array.from(new Set(matchIds.filter(Boolean)));
+  const grouped: Record<string, MatchSubstitutionRecord[]> = {};
+  for (const id of uniqueIds) grouped[id] = [];
+  if (uniqueIds.length === 0) return grouped;
+
+  const sb = getSupabaseServerClient();
+  if (sb) {
+    const { data } = await sb
+      .from("match_substitutions")
+      .select("*")
+      .in("match_id", uniqueIds)
+      .order("created_at", { ascending: true });
+    for (const row of (data as MatchSubstitutionRecord[]) ?? []) {
+      if (!grouped[row.match_id]) grouped[row.match_id] = [];
+      grouped[row.match_id].push(row);
+    }
+    return grouped;
+  }
+
+  const state = await loadLocalState();
+  state.match_substitutions ||= [];
+  for (const row of state.match_substitutions) {
+    if (grouped[row.match_id]) {
+      grouped[row.match_id].push(row);
+    }
+  }
+  return grouped;
+}
+
+export async function substituteInjuredPlayer(input: {
+  matchId: string;
+  teamId: string;
+  outPlayerId: string;
+  inPlayerId: string;
+  reason?: string;
+  actorUserId: string;
+}): Promise<{ match: MatchRecord; substitution: MatchSubstitutionRecord }> {
+  const match = await getMatchById(input.matchId);
+  if (!match) throw new Error("Match not found.");
+  if (isMatchDecided(match)) {
+    throw new MatchDecidedError();
+  }
+  if (match.status !== "LIVE") {
+    throw new Error(
+      `Substitutions are only allowed while the match is LIVE (current: ${match.status}).`
+    );
+  }
+  if (input.teamId !== match.team_a_id && input.teamId !== match.team_b_id) {
+    throw new Error("Selected team is not part of this match.");
+  }
+  if (input.outPlayerId === input.inPlayerId) {
+    throw new Error("Substitute player must be different from the injured player.");
+  }
+
+  const [outPlayer, inPlayer] = await Promise.all([
+    getPlayerById(input.outPlayerId),
+    getPlayerById(input.inPlayerId),
+  ]);
+  if (!outPlayer || outPlayer.team_id !== input.teamId) {
+    throw new Error("Injured player does not belong to the selected team.");
+  }
+  if (!inPlayer || inPlayer.team_id !== input.teamId) {
+    throw new Error("Substitute player does not belong to the selected team.");
+  }
+
+  const currentBalls =
+    match.current_innings === 1 ? match.innings1_balls : match.innings2_balls;
+  const overBall = formatOvers(currentBalls);
+  const now = new Date().toISOString();
+  const cleanReason = (input.reason || "Injury").trim().slice(0, 120) || "Injury";
+
+  const subRecord: MatchSubstitutionRecord = {
+    id: crypto.randomUUID(),
+    match_id: match.id,
+    team_id: input.teamId,
+    out_player_id: input.outPlayerId,
+    in_player_id: input.inPlayerId,
+    reason: cleanReason,
+    over_ball: overBall,
+    created_by: input.actorUserId,
+    created_at: now,
+  };
+
+  const sb = getSupabaseServerClient();
+  if (sb) {
+    const { error } = await sb.from("match_substitutions").insert(subRecord);
+    if (error) throw new Error(error.message);
+  } else {
+    const state = await loadLocalState();
+    state.match_substitutions ||= [];
+    state.match_substitutions.push(subRecord);
+    await persistLocalState(state);
+  }
+
+  // Assign substitute into any active striker / non-striker / bowler slot
+  // while preserving all prior runs, balls, wickets, and overs of outPlayer in ball_by_ball_events.
+  const patch: Partial<MatchRecord> = {};
+  if (match.striker_player_id === input.outPlayerId) {
+    patch.striker_player_id = input.inPlayerId;
+  }
+  if (match.non_striker_player_id === input.outPlayerId) {
+    patch.non_striker_player_id = input.inPlayerId;
+  }
+  if (match.current_bowler_id === input.outPlayerId) {
+    patch.current_bowler_id = input.inPlayerId;
+  }
+
+  const updatedMatch =
+    Object.keys(patch).length > 0
+      ? (await updateMatch(match.id, patch)) || match
+      : match;
+
+  emitRealtimeEvent("matches", "substitution", match.id);
+  try {
+    const teams = await listTeams();
+    const teamMap = new Map(teams.map((t) => [t.id, t]));
+    await fanOutNotificationEvents([
+      buildPlayerSubstitutionEvent({
+        match: updatedMatch,
+        sub: subRecord,
+        team: teamMap.get(input.teamId),
+        outPlayer,
+        inPlayer,
+        teamA: teamMap.get(updatedMatch.team_a_id),
+        teamB: teamMap.get(updatedMatch.team_b_id),
+      }),
+    ]);
+  } catch {
+    // Never block substitution on notification fan-out
+  }
+
+  return { match: updatedMatch, substitution: subRecord };
+}
+
+export async function suspendMatchForTomorrow(input: {
+  matchId: string;
+  resumeAt?: string | null;
+}): Promise<MatchRecord> {
+  const match = await getMatchById(input.matchId);
+  if (!match) throw new Error("Match not found.");
+  if (isMatchDecided(match)) {
+    throw new MatchDecidedError();
+  }
+  if (match.status !== "LIVE" && match.status !== "INNINGS_BREAK") {
+    throw new Error(
+      `Only a LIVE or INNINGS_BREAK match can be suspended for tomorrow (current: ${match.status}).`
+    );
+  }
+
+  const fallbackTomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  const resumeIso =
+    input.resumeAt && !Number.isNaN(new Date(input.resumeAt).getTime())
+      ? new Date(input.resumeAt).toISOString()
+      : fallbackTomorrow;
+
+  const updated = await updateMatch(match.id, {
+    status: "SUSPENDED",
+    resume_at: resumeIso,
+  });
+  if (!updated) throw new Error("Failed to suspend match.");
+
+  emitRealtimeEvent("matches", "suspended", match.id);
+  try {
+    const teams = await listTeams();
+    const teamMap = new Map(teams.map((t) => [t.id, t]));
+    await fanOutNotificationEvents([
+      buildMatchSuspendedEvent({
+        match: updated,
+        teamA: teamMap.get(updated.team_a_id),
+        teamB: teamMap.get(updated.team_b_id),
+      }),
+    ]);
+  } catch {
+    // Never block suspend on notification fan-out
+  }
+  return updated;
+}
+
+export async function resumeSuspendedMatch(matchId: string): Promise<MatchRecord> {
+  const match = await getMatchById(matchId);
+  if (!match) throw new Error("Match not found.");
+  if (match.status !== "SUSPENDED") {
+    throw new Error("Only a SUSPENDED match can be resumed.");
+  }
+
+  const updated = await updateMatch(match.id, {
+    status: "LIVE",
+    resume_at: null,
+  });
+  if (!updated) throw new Error("Failed to resume match.");
+
+  emitRealtimeEvent("matches", "resumed", match.id);
+  try {
+    const teams = await listTeams();
+    const teamMap = new Map(teams.map((t) => [t.id, t]));
+    await fanOutNotificationEvents([
+      buildMatchResumedEvent({
+        match: updated,
+        teamA: teamMap.get(updated.team_a_id),
+        teamB: teamMap.get(updated.team_b_id),
+      }),
+    ]);
+  } catch {
+    // Never block resume on notification fan-out
+  }
+  return updated;
+}
+
 export async function switchToSecondInnings(matchId: string): Promise<MatchRecord> {
   const match = await getMatchById(matchId);
   if (!match) throw new Error("Match not found.");
@@ -3854,10 +4069,14 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
         m.status === "LIVE" ||
         m.status === "TOSS" ||
         m.status === "INNINGS_BREAK" ||
+        m.status === "SUSPENDED" ||
         m.status === "COMPLETED"
     )
     .map((m) => m.id);
-  const recentBalls = await listBallEventsByMatchIds(playedMatchIds, 500);
+  const [recentBalls, substitutionsByMatch] = await Promise.all([
+    listBallEventsByMatchIds(playedMatchIds, 500),
+    listMatchSubstitutionsByMatchIds(playedMatchIds),
+  ]);
 
   const syncedTeams = applyComputedTeamStandings(teams, matches, config);
 
@@ -3868,6 +4087,7 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
     playerTournamentRecords: tournamentRecords,
     matches,
     recentBalls,
+    substitutionsByMatch,
     auctionBids,
     dataMode: getDataMode(),
   };
@@ -3884,6 +4104,13 @@ export async function getPublicDashboardSnapshot(): Promise<DashboardSnapshot> {
     scrubbedBalls[mid] = list.map((b) => ({
       ...b,
       created_by_user_id: null,
+    }));
+  }
+  const scrubbedSubs: Record<string, MatchSubstitutionRecord[]> = {};
+  for (const [mid, list] of Object.entries(full.substitutionsByMatch ?? {})) {
+    scrubbedSubs[mid] = list.map((s) => ({
+      ...s,
+      created_by: null,
     }));
   }
   return {
@@ -3905,6 +4132,7 @@ export async function getPublicDashboardSnapshot(): Promise<DashboardSnapshot> {
       controller_user_id: null,
     })),
     recentBalls: scrubbedBalls,
+    substitutionsByMatch: scrubbedSubs,
     auctionBids: full.auctionBids.map((b) => ({
       ...b,
       placed_by_user_id: null,

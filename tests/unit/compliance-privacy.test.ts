@@ -177,6 +177,35 @@ describe("Self-Service Account Deletion API (/api/account/delete)", () => {
     expect(res.status).toBe(401);
   });
 
+  it("blocks ADMIN accounts from self-deletion with 403 Forbidden", async () => {
+    mockGetUser.mockResolvedValue({
+      data: {
+        user: {
+          id: "admin-1",
+          email: "01fe25bca104@kletech.ac.in",
+          app_metadata: { role: "ADMIN" },
+          user_metadata: {},
+        },
+      },
+      error: null,
+    });
+
+    const req = new NextRequest("https://cricscore.dev/api/account/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        reason: "other",
+        notes: "",
+        confirmation: "DELETE",
+      }),
+    });
+
+    const res = await deleteAccountPost(req);
+    expect(res.status).toBe(403);
+    expect(mockAdminDeleteUser).not.toHaveBeenCalled();
+    expect(mockInsertLog).not.toHaveBeenCalled();
+  });
+
   it("logs anonymized exit reason (no PII), deletes user via admin API, and clears cookies", async () => {
     mockGetUser.mockResolvedValue({
       data: {

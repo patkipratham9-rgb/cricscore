@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/security/auth-guard";
 import {
   listBallEventsByMatchIds,
   listMatches,
+  listMatchSubstitutionsByMatchIds,
   listPlayers,
   listTeams,
 } from "@/lib/store";
@@ -25,11 +26,12 @@ export async function GET() {
       ? allMatches
       : allMatches.filter((m) => m.controller_user_id === session.sub);
 
-  // Single batched .in() query eliminates N+1 per-match ball fetches
-  const ballsByMatch = await listBallEventsByMatchIds(
-    matches.map((m) => m.id),
-    300
-  );
+  // Batched .in() queries eliminate N+1 per-match fetches
+  const matchIds = matches.map((m) => m.id);
+  const [ballsByMatch, substitutionsByMatch] = await Promise.all([
+    listBallEventsByMatchIds(matchIds, 300),
+    listMatchSubstitutionsByMatchIds(matchIds),
+  ]);
 
   // Scrub private contact PII not required by the scoring console
   const teams = rawTeams.map((t) => ({
@@ -51,6 +53,7 @@ export async function GET() {
       teams,
       players,
       ballsByMatch,
+      substitutionsByMatch,
     },
     {
       headers: {

@@ -18,6 +18,7 @@
     "test:watch": "vitest",
     "test:auction": "npx tsx scripts/auction.test.ts",
     "security:check": "npx tsx scripts/security-check.ts",
+    "prepush": "bash scripts/prepush-check.sh",
     "seed": "npx tsx scripts/seed.ts",
     "dev:vinext": "vite dev --port 3001",
     "build:vinext": "vite build",

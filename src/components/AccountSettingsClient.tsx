@@ -61,6 +61,7 @@ export function AccountSettingsClient({
   const router = useRouter();
   const { consent, openPreferences } = useCookieConsent();
   const [copiedRef, setCopiedRef] = useState<string | null>(null);
+  const isAdmin = session.role === "ADMIN";
 
   async function handleCopyRef(value: string) {
     try {
@@ -93,7 +94,7 @@ export function AccountSettingsClient({
 
   async function handleConfirmDelete(e: React.FormEvent) {
     e.preventDefault();
-    if (!canConfirmDelete) return;
+    if (isAdmin || !canConfirmDelete) return;
     setError(null);
     setDeleting(true);
 
@@ -299,45 +300,48 @@ export function AccountSettingsClient({
           )}
         </section>
 
-        {/* Danger Zone: Self-Service Account Deletion */}
-        <section className="rounded-xl border border-[#DC2626]/35 bg-[#FFFFFF] p-6 shadow-[0_2px_12px_rgba(15,23,42,0.06)]">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#DC2626]">
-                <AlertTriangle className="h-4 w-4" />
-                <span>Danger Zone</span>
+        {/* Danger Zone: Self-Service Account Deletion (Non-Admin Accounts Only) */}
+        {!isAdmin && (
+          <section className="rounded-xl border border-[#DC2626]/35 bg-[#FFFFFF] p-6 shadow-[0_2px_12px_rgba(15,23,42,0.06)]">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#DC2626]">
+                  <AlertTriangle className="h-4 w-4" />
+                  <span>Danger Zone</span>
+                </div>
+                <h2 className="font-display text-base font-bold text-[#0F172A]">
+                  Delete Account Permanently
+                </h2>
+                <p className="max-w-xl text-xs leading-relaxed text-[#64748B]">
+                  Permanently removes your user profile, authentication
+                  credentials, and active session cookies. Only an anonymized
+                  exit reason (no email, name, or user ID) is retained for
+                  platform improvement.
+                </p>
               </div>
-              <h2 className="font-display text-base font-bold text-[#0F172A]">
-                Delete Account Permanently
-              </h2>
-              <p className="max-w-xl text-xs leading-relaxed text-[#64748B]">
-                Permanently removes your user profile, authentication credentials,
-                and active session cookies. Only an anonymized exit reason (no
-                email, name, or user ID) is retained for platform improvement.
-              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setReason("");
+                  setNotes("");
+                  setConfirmText("");
+                  setModalOpen(true);
+                }}
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#DC2626]/40 bg-[#DC2626] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#B91C1C]"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>Delete Account</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setError(null);
-                setReason("");
-                setNotes("");
-                setConfirmText("");
-                setModalOpen(true);
-              }}
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#DC2626]/40 bg-[#DC2626] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#B91C1C]"
-            >
-              <Trash2 className="h-4 w-4" />
-              <span>Delete Account</span>
-            </button>
-          </div>
-        </section>
+          </section>
+        )}
       </main>
 
       <Footer />
 
-      {/* Confirmation Modal */}
-      {modalOpen && (
+      {/* Confirmation Modal (Non-Admin Accounts Only) */}
+      {!isAdmin && modalOpen && (
         <div
           role="dialog"
           aria-modal="true"
