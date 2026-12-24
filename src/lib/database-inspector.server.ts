@@ -160,6 +160,65 @@ async function inspectFallbackStorage(): Promise<StorageBucketStatus> {
   }
 }
 
+let cachedStorageStatus: { value: StorageBucketStatus; expiresAt: number } | null = null;
+const STORAGE_CACHE_TTL_MS = 60_000;
+
+async function inspectSupabaseStorage(
+  sb: NonNullable<ReturnType<typeof getSupabaseServerClient>>
+): Promise<StorageBucketStatus> {
+  if (cachedStorageStatus && cachedStorageStatus.expiresAt > Date.now()) {
+    return cachedStorageStatus.value;
+  }
+
+  try {
+    const [bucketRes, listRes] = await Promise.all([
+      sb.storage.getBucket("player-photos"),
+      sb.storage.from("player-photos").list("players", { limit: 100 }),
+    ]);
+
+    const { data: bucket, error: bucketErr } = bucketRes;
+    if (bucketErr || !bucket) {
+      return {
+        bucket: "player-photos",
+        status: bucketErr?.message?.toLowerCase().includes("not found")
+          ? "MISSING"
+          : "ERROR",
+        isPublic: false,
+        fileSizeLimitBytes: null,
+        allowedMimeTypes: null,
+        objectCount: null,
+        detail: bucketErr?.message || "Storage bucket 'player-photos' not found.",
+      };
+    }
+
+    const result: StorageBucketStatus = {
+      bucket: "player-photos",
+      status: "AVAILABLE",
+      isPublic: Boolean(bucket.public),
+      fileSizeLimitBytes: bucket.file_size_limit ?? null,
+      allowedMimeTypes: bucket.allowed_mime_types ?? null,
+      objectCount: Array.isArray(listRes.data) ? listRes.data.length : null,
+      detail: "",
+    };
+    cachedStorageStatus = {
+      value: result,
+      expiresAt: Date.now() + STORAGE_CACHE_TTL_MS,
+    };
+    return result;
+  } catch (err) {
+    return {
+      bucket: "player-photos",
+      status: "ERROR",
+      isPublic: false,
+      fileSizeLimitBytes: null,
+      allowedMimeTypes: null,
+      objectCount: null,
+      detail:
+        err instanceof Error ? err.message : "Failed to inspect storage bucket.",
+    };
+  }
+}
+
 export async function inspectDatabaseState(options?: {
   table?: string | null;
   limit?: number | "all";
@@ -179,72 +238,69 @@ export async function inspectDatabaseState(options?: {
   const sb = getSupabaseServerClient();
 
   if (configured && sb) {
-    const start = Date.now();
-    const tableCounts: TableCountSummary[] = await Promise.all(
-      INSPECTABLE_TABLES.map(async (table) => {
-        const { count, error } = await sb
-          .from(table)
-          .select("*", { count: "exact", head: true });
-        if (error) {
-          return { table, count: 0, error: error.message };
-        }
-        return { table, count: count ?? 0 };
-      })
-    );
-
-    const anyCountSucceeded = tableCounts.some((c) => !c.error);
-    const firstError = tableCounts.find((c) => c.error)?.error ?? null;
-
-    // Storage bucket check (`player-photos`)
-    let storage: StorageBucketStatus;
-    try {
-      const { data: bucket, error: bucketErr } = await sb.storage.getBucket("player-photos");
-      if (bucketErr || !bucket) {
-        storage = {
-          bucket: "player-photos",
-          status: bucketErr?.message?.toLowerCase().includes("not found") ? "MISSING" : "ERROR",
-          isPublic: false,
-          fileSizeLimitBytes: null,
-          allowedMimeTypes: null,
-          objectCount: null,
-          detail: bucketErr?.message || "Storage bucket 'player-photos' not found.",
-        };
-      } else {
-        const { data: listed } = await sb.storage
-          .from("player-photos")
-          .list("players", { limit: 100 });
-        storage = {
-          bucket: "player-photos",
-          status: "AVAILABLE",
-          isPublic: Boolean(bucket.public),
-          fileSizeLimitBytes: bucket.file_size_limit ?? null,
-          allowedMimeTypes: bucket.allowed_mime_types ?? null,
-          objectCount: Array.isArray(listed) ? listed.length : null,
-          detail: "",
-        };
-      }
-    } catch (err) {
-      storage = {
-        bucket: "player-photos",
-        status: "ERROR",
-        isPublic: false,
-        fileSizeLimitBytes: null,
-        allowedMimeTypes: null,
-        objectCount: null,
-        detail: err instanceof Error ? err.message : "Failed to inspect storage bucket.",
-      };
-    }
-
-    // Read-only recent rows preview with explicit safe column projection + defensive scrubbing
     const selectCols = TABLE_SAFE_SELECT[selectedTable];
     const orderCol = TABLE_ORDER_COLUMN[selectedTable];
-    const { data: rawRows, error: rowsError } = await sb
+
+    const dbStart = Date.now();
+
+    // Run all 3 checks in parallel: 1-RPC table counts + selected table rows + cached Storage check
+    const countsPromise: Promise<TableCountSummary[]> = (async () => {
+      const { data: rpcCounts, error: rpcErr } = await sb.rpc(
+        "get_admin_table_counts"
+      );
+      if (!rpcErr && Array.isArray(rpcCounts)) {
+        const countMap = new Map<string, number>();
+        for (const item of rpcCounts as Array<{
+          table_name?: string;
+          row_count?: number | string;
+        }>) {
+          if (item.table_name) {
+            countMap.set(item.table_name, Number(item.row_count ?? 0));
+          }
+        }
+        return INSPECTABLE_TABLES.map((table) => ({
+          table,
+          count: countMap.get(table) ?? 0,
+        }));
+      }
+      // Graceful fallback if RPC is unavailable
+      return Promise.all(
+        INSPECTABLE_TABLES.map(async (table) => {
+          const { count, error } = await sb
+            .from(table)
+            .select("*", { count: "exact", head: true });
+          if (error) {
+            return { table, count: 0, error: error.message };
+          }
+          return { table, count: count ?? 0 };
+        })
+      );
+    })();
+
+    const rowsPromise = sb
       .from(selectedTable)
       .select(selectCols)
       .order(orderCol, { ascending: false })
       .limit(effectiveQueryLimit);
 
-    const latencyMs = Date.now() - start;
+    const dbBatchPromise = Promise.all([countsPromise, rowsPromise]).then(
+      ([counts, rowsRes]) => ({
+        counts,
+        rowsRes,
+        latencyMs: Date.now() - dbStart,
+      })
+    );
+
+    const [dbBatch, storage] = await Promise.all([
+      dbBatchPromise,
+      inspectSupabaseStorage(sb),
+    ]);
+
+    const { counts: tableCounts, rowsRes, latencyMs } = dbBatch;
+    const { data: rawRows, error: rowsError } = rowsRes;
+    const anyCountSucceeded = tableCounts.some((c) => !c.error);
+    const firstError = tableCounts.find((c) => c.error)?.error ?? null;
+
     const rows = Array.isArray(rawRows)
       ? (rawRows as unknown as Record<string, unknown>[]).map(scrubSensitiveRow)
       : [];
