@@ -1,7 +1,7 @@
 import { bindings, defineConfig, defineWorker } from "cf/config";
 
 export default defineConfig({
-  accountId: process.env.CLOUDFLARE_ACCOUNT_ID || "YOUR_CLOUDFLARE_ACCOUNT_ID",
+  accountId: process.env.CLOUDFLARE_ACCOUNT_ID || "4768899b6ac00a078937ae4b8dc0853e",
   worker: defineWorker({
     name: process.env.CLOUDFLARE_WORKER_NAME || "cricscore",
     entrypoint: "vinext/server/fetch-handler",
@@ -29,11 +29,11 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       DB: bindings.d1({
-        id: process.env.CLOUDFLARE_D1_DATABASE_ID || "YOUR_D1_DATABASE_ID",
+        id: process.env.CLOUDFLARE_D1_DATABASE_ID || "47311b8e-5bc3-4310-a785-75bbfb732306",
         name: process.env.CLOUDFLARE_D1_DATABASE_NAME || "cricscore-db",
       }),
       MEDIA_KV: bindings.kv({
-        id: process.env.CLOUDFLARE_KV_NAMESPACE_ID || "YOUR_KV_NAMESPACE_ID",
+        id: process.env.CLOUDFLARE_KV_NAMESPACE_ID || "0af4caea228c4ceba7fc15c9effc9c5d",
       }),
       // Non-secret public configuration values
       NEXT_PUBLIC_SITE_URL: bindings.text(

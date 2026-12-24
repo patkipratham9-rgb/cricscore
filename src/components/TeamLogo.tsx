@@ -33,7 +33,7 @@ export function TeamLogo({
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center overflow-hidden font-black text-[#0F172A] ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden font-black text-[#0F172A] dark:ring-1 dark:ring-white/15 ${SIZE_CLASSES[size]} ${className}`}
       style={{
         backgroundColor: showLogo ? "#FFFFFF" : `${primaryColor}1F`,
         border: `1px solid ${primaryColor}55`,

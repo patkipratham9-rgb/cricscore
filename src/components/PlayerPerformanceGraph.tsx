@@ -465,7 +465,7 @@ export function PlayerPerformanceGraphCard({
               />
               <div
                 style={{ width: `${pctRunning}%` }}
-                className="bg-white/75"
+                className="bg-white/75 dark:bg-[#111827]/85"
                 title={`Running: ${runsFromRunning} runs`}
               />
             </div>

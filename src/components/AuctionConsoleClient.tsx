@@ -840,7 +840,7 @@ export function AuctionConsoleClient({
                             className={`rounded px-1.5 py-0.5 text-[10px] font-black uppercase ${
                               bid.status === "ACTIVE"
                                 ? "bg-[#1D4ED8] text-white"
-                                : "border border-[#CBD5E1] bg-white text-[#475569]"
+                                : "border border-[#E2E8F0] bg-[#FFFFFF] text-[#475569]"
                             }`}
                           >
                             {bid.status}

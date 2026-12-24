@@ -22,20 +22,21 @@ html[data-theme="light"] {
 
 :is(html.dark, html[data-theme="dark"]) {
   color-scheme: dark;
-  --cs-bg: #090D16;
+  --cs-bg: #0B1120;
   --cs-surface: #111827;
-  --cs-well: #1E293B;
-  --cs-border: #1F2937;
-  --cs-text-primary: #F8FAFC;
+  --cs-well: #161E2E;
+  --cs-elevated: #1A2336;
+  --cs-border: rgba(255, 255, 255, 0.10);
+  --cs-text-primary: #F1F5F9;
   --cs-text-body: #CBD5E1;
   --cs-text-muted: #94A3B8;
-  --cs-accent: #2563EB;
-  --cs-accent-hover: #3B82F6;
+  --cs-accent: #3B82F6;
+  --cs-accent-hover: #60A5FA;
   --cs-orange: #FB923C;
   --cs-emerald: #34D399;
-  --cs-crimson: #F87171;
+  --cs-crimson: #FB7185;
   --cs-focus-ring: #60A5FA;
-  --cs-card-shadow: 0 4px 20px rgba(0, 0, 0, 0.42);
+  --cs-card-shadow: 0 4px 20px rgba(0, 0, 0, 0.36);
 }
 
 @layer base {
@@ -131,15 +132,36 @@ html[data-theme="light"] {
 }
 
 /* ============================================================================
-   FLOODLIGHT ARENA (DARK MODE) TOKEN ADAPTATION (>= 4.5:1 WCAG AA CONTRAST)
+   FLOODLIGHT ARENA (DARK MODE) LAYERED SURFACES & >= 4.5:1 WCAG AA CONTRAST
+   Canvas: #0B1120 | Cards: #111827 | Wells: #161E2E | Modals/Drawers: #1A2336
    ============================================================================ */
-:is(html.dark, html[data-theme="dark"]) .bg-\[\#F4F6FA\] { background-color: #090D16 !important; }
+:is(html.dark, html[data-theme="dark"]) .bg-\[\#F4F6FA\] { background-color: #0B1120 !important; }
 :is(html.dark, html[data-theme="dark"]) .bg-\[\#FFFFFF\],
 :is(html.dark, html[data-theme="dark"]) .bg-\[\#FFFFFF\]\/95,
 :is(html.dark, html[data-theme="dark"]) .bg-\[\#FFFFFF\]\/90 { background-color: #111827 !important; }
-:is(html.dark, html[data-theme="dark"]) .bg-\[\#EEF2F7\] { background-color: #1E293B !important; }
-:is(html.dark, html[data-theme="dark"]) .border-\[\#E2E8F0\] { border-color: #1F2937 !important; }
-:is(html.dark, html[data-theme="dark"]) .text-\[\#0F172A\] { color: #F8FAFC !important; }
+:is(html.dark, html[data-theme="dark"]) .bg-\[\#EEF2F7\],
+:is(html.dark, html[data-theme="dark"]) .bg-\[\#EEF2F7\]\/70 { background-color: #161E2E !important; }
+:is(html.dark, html[data-theme="dark"]) [role="dialog"],
+:is(html.dark, html[data-theme="dark"]) #mobile-nav-drawer {
+  background-color: #1A2336 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+:is(html.dark, html[data-theme="dark"]) .broadcast-input {
+  background-color: rgba(15, 23, 42, 0.72) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #F1F5F9 !important;
+}
+:is(html.dark, html[data-theme="dark"]) .broadcast-input::placeholder {
+  color: #94A3B8 !important;
+}
+:is(html.dark, html[data-theme="dark"]) .border-\[\#E2E8F0\],
+:is(html.dark, html[data-theme="dark"]) .border-\[\#CBD5E1\] {
+  border-color: rgba(255, 255, 255, 0.10) !important;
+}
+:is(html.dark, html[data-theme="dark"]) .divide-\[\#E2E8F0\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(255, 255, 255, 0.10) !important;
+}
+:is(html.dark, html[data-theme="dark"]) .text-\[\#0F172A\] { color: #F1F5F9 !important; }
 :is(html.dark, html[data-theme="dark"]) .text-\[\#334155\] { color: #CBD5E1 !important; }
 :is(html.dark, html[data-theme="dark"]) .text-\[\#475569\] { color: #CBD5E1 !important; }
 :is(html.dark, html[data-theme="dark"]) .text-\[\#64748B\] { color: #94A3B8 !important; }
@@ -147,8 +169,8 @@ html[data-theme="light"] {
 :is(html.dark, html[data-theme="dark"]) .text-\[\#1D4ED8\] { color: #60A5FA !important; }
 :is(html.dark, html[data-theme="dark"]) .text-\[\#059669\] { color: #34D399 !important; }
 :is(html.dark, html[data-theme="dark"]) .text-\[\#EA580C\],
-:is(html.dark, html[data-theme="dark"]) .text-\[\#C2410C\] { color: #FB923C !important; }
-:is(html.dark, html[data-theme="dark"]) .text-\[\#DC2626\] { color: #F87171 !important; }
+:is(html.dark, html[data-theme="dark"]) .text-\[\#C2410C\] { color: #FBBF24 !important; }
+:is(html.dark, html[data-theme="dark"]) .text-\[\#DC2626\] { color: #FB7185 !important; }
 :is(html.dark, html[data-theme="dark"]) .from-\[\#FFFFFF\]\/95,
 :is(html.dark, html[data-theme="dark"]) .from-\[\#FFFFFF\]\/90,
 :is(html.dark, html[data-theme="dark"]) .via-\[\#FFFFFF\]\/88,
@@ -158,15 +180,15 @@ html[data-theme="light"] {
 :is(html.dark, html[data-theme="dark"]) .to-\[\#F4F6FA\]\/80,
 :is(html.dark, html[data-theme="dark"]) .to-\[\#F4F6FA\]\/70 {
   --tw-gradient-from: rgba(17, 24, 39, 0.94) var(--tw-gradient-from-position) !important;
-  --tw-gradient-via: rgba(17, 24, 39, 0.86) var(--tw-gradient-via-position) !important;
-  --tw-gradient-to: rgba(9, 13, 22, 0.8) var(--tw-gradient-to-position) !important;
+  --tw-gradient-via: rgba(22, 30, 46, 0.88) var(--tw-gradient-via-position) !important;
+  --tw-gradient-to: rgba(11, 17, 32, 0.84) var(--tw-gradient-to-position) !important;
 }
 :is(html.dark, html[data-theme="dark"]) .broadcast-btn-secondary:hover {
-  background-color: #1E293B;
+  background-color: #1A2336;
 }
 :is(html.dark, html[data-theme="dark"]) select option {
-  background-color: #111827;
-  color: #F8FAFC;
+  background-color: #1A2336;
+  color: #F1F5F9;
 }
 
 /* Guarantee >= 4.5:1 muted text contrast on Light Mode tinted panels */

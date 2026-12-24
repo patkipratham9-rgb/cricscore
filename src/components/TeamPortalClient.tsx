@@ -861,7 +861,7 @@ export function TeamPortalClient({
                             {ap.role.replace("_", " ")}
                           </span>
                           {ap.jersey_number !== null && (
-                            <span className="rounded-md border border-[#CBD5E1] bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-[#334155]">
+                            <span className="rounded-md border border-[#E2E8F0] bg-[#FFFFFF] px-2 py-0.5 font-mono text-[10px] font-bold text-[#334155]">
                               #{ap.jersey_number}
                             </span>
                           )}
@@ -878,7 +878,7 @@ export function TeamPortalClient({
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                          <div className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2">
+                          <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2">
                             <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                               Batting Style
                             </p>
@@ -886,7 +886,7 @@ export function TeamPortalClient({
                               {ap.batting_style || "Not specified"}
                             </p>
                           </div>
-                          <div className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2">
+                          <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2">
                             <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                               Bowling Style
                             </p>
@@ -894,7 +894,7 @@ export function TeamPortalClient({
                               {ap.bowling_style || "None"}
                             </p>
                           </div>
-                          <div className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2">
+                          <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2">
                             <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                               Base Price
                             </p>
@@ -902,7 +902,7 @@ export function TeamPortalClient({
                               {formatCurrencyINR(ap.base_price)}
                             </p>
                           </div>
-                          <div className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2">
+                          <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2">
                             <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                               Career Record
                             </p>
@@ -922,7 +922,7 @@ export function TeamPortalClient({
                     </div>
 
                     {/* Live Current Bid Summary Box */}
-                    <div className="shrink-0 rounded-xl border border-[#EA580C]/45 bg-white px-5 py-3.5 text-left lg:min-w-[220px] lg:text-right">
+                    <div className="shrink-0 rounded-xl border border-[#EA580C]/45 bg-[#FFFFFF] px-5 py-3.5 text-left lg:min-w-[220px] lg:text-right">
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[#EA580C]">
                         {data.auctionTicker.highestBidAmount
                           ? "Current Highest Bid"
