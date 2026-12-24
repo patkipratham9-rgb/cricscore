@@ -200,12 +200,9 @@ export function Navbar({
                 </span>
                 <span className="hidden shrink-0 items-center gap-1 rounded-md border border-[#059669]/35 bg-[#059669]/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#059669] sm:inline-flex">
                   <Radio className="h-2.5 w-2.5 animate-pulse text-[#059669]" />
-                  {realtimeStatus === "sse-live" ? "REALTIME" : "SYNC"}
+                  {realtimeStatus === "sse-live" ? "LIVE" : "SYNC"}
                 </span>
               </div>
-              <p className="hidden truncate text-[10px] font-medium text-[#64748B] xl:block">
-                Premier Stage • Every Ball on the Page • Bid &amp; Engage
-              </p>
             </div>
           </Link>
         </div>
@@ -216,13 +213,15 @@ export function Navbar({
           className="hidden items-center gap-1 lg:flex"
         >
           {navItems.map((item) => {
-            const active = pathname === item.href;
+            const active =
+              pathname === item.href ||
+              (item.href === "/dashboard" && pathname === "/");
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 title={item.label}
-                className={`relative rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+                className={`relative inline-flex min-h-[40px] items-center rounded-md px-2.5 text-xs font-semibold whitespace-nowrap transition ${
                   active
                     ? "text-[#1D4ED8]"
                     : "text-[#64748B] hover:bg-[#EEF2F7] hover:text-[#0F172A]"

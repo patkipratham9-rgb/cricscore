@@ -16,6 +16,7 @@ import {
   Trophy,
   X,
 } from "lucide-react";
+import { useCookieConsent } from "@/components/CookieConsent";
 import { formatDateTimeIST } from "@/lib/date-ist";
 import {
   apiFetch,
@@ -68,6 +69,7 @@ function getCategoryAccent(category: NotificationCategory) {
 export function NotificationBell({ session }: NotificationBellProps) {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
+  const { consent } = useCookieConsent();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -465,8 +467,7 @@ export function NotificationBell({ session }: NotificationBellProps) {
                         No alerts yet
                       </p>
                       <p className="mt-1 text-xs text-[#475569]">
-                        Upcoming match reminders, toss calls, wickets, 50/100 milestones,
-                        final-over thrillers, and auction outcomes appear here live.
+                        Schedule, match moments, and auction alerts appear here live.
                       </p>
                     </div>
                   ) : (
@@ -541,6 +542,12 @@ export function NotificationBell({ session }: NotificationBellProps) {
                   </div>
                 )}
 
+                {!consent.preferences && (
+                  <p className="rounded-lg border border-[#EA580C]/35 bg-[#EA580C]/10 px-3 py-2 text-[11px] font-semibold text-[#C2410C]">
+                    Optional preference cookies are off. Account alert settings still sync server-side.
+                  </p>
+                )}
+
                 {prefs && (
                   <>
                     <div className="space-y-2">
@@ -552,26 +559,26 @@ export function NotificationBell({ session }: NotificationBellProps) {
                         [
                           {
                             key: "schedule_enabled" as const,
-                            label: "Match Schedule & Toss",
-                            desc: "Upcoming match reminders (60m prior), scheduled start times in IST, and toss decisions.",
+                            label: "Schedule & Toss",
+                            desc: "Match reminders (IST) and toss decisions.",
                             value: prefs.schedule_enabled,
                           },
                           {
                             key: "moments_enabled" as const,
-                            label: "Exciting Match Moments",
-                            desc: "Wickets, 50/100 milestones, final-over chase tension, and official match-won results.",
+                            label: "Match Moments",
+                            desc: "Wickets, 50/100 milestones, final-over chases, results.",
                             value: prefs.moments_enabled,
                           },
                           {
                             key: "auction_enabled" as const,
                             label: "Live Auction & Phase 2",
-                            desc: "Lot live alerts, SOLD/UNSOLD hammer calls, and Phase 2 Extras Round unlock.",
+                            desc: "Lot live, SOLD/UNSOLD calls, Phase 2 unlock.",
                             value: prefs.auction_enabled,
                           },
                           {
                             key: "player_reference_alerts" as const,
-                            label: "My Player Reference ID Alerts",
-                            desc: "Direct alerts for your registered REG-XXXXXXXX player entries when placed on block or finalized.",
+                            label: "Player Reference ID",
+                            desc: "Alerts for your REG-XXXXXXXX lot status.",
                             value: prefs.player_reference_alerts,
                           },
                         ] as const

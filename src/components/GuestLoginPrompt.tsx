@@ -140,7 +140,7 @@ export function GuestLoginPrompt() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0B1120]/65 p-4 backdrop-blur-md"
         >
           <motion.div
             initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.98 }}
@@ -153,7 +153,7 @@ export function GuestLoginPrompt() {
               type="button"
               onClick={handleDismiss}
               aria-label="Close sign in prompt"
-              className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#64748B] transition hover:bg-[#EEF2F7] hover:text-[#0F172A]"
+              className="absolute right-3 top-3 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#64748B] transition hover:bg-[#EEF2F7] hover:text-[#0F172A]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -162,24 +162,18 @@ export function GuestLoginPrompt() {
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#1D4ED8]/30 bg-[#1D4ED8]/10 text-[#1D4ED8]">
                 <ShieldCheck className="h-5 w-5" />
               </span>
-              <div className="pr-6">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-[#1D4ED8]">
-                  CricScore Access
-                </p>
+              <div className="pr-8">
                 <h2
                   id="guest-login-prompt-title"
                   className="font-display text-lg font-bold text-[#0F172A]"
                 >
-                  Sign in to unlock full tournament access
+                  Sign in to continue
                 </h2>
+                <p className="mt-0.5 text-xs text-[#64748B]">
+                  Register for the auction, track tickets, and receive live alerts.
+                </p>
               </div>
             </div>
-
-            <p className="mt-3 text-xs leading-relaxed text-[#64748B]">
-              Create a free account or sign in to register for the player auction,
-              track your Reference ID in your User Panel, and follow personalized
-              live auction status updates.
-            </p>
 
             <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
               <Link
@@ -203,9 +197,9 @@ export function GuestLoginPrompt() {
             <button
               type="button"
               onClick={handleDismiss}
-              className="mt-3 w-full py-1.5 text-center text-xs font-medium text-[#64748B] transition hover:text-[#0F172A]"
+              className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center text-center text-xs font-medium text-[#64748B] transition hover:text-[#0F172A]"
             >
-              Continue browsing as guest
+              Continue as guest
             </button>
           </motion.div>
         </motion.div>
